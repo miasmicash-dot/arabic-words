@@ -8,6 +8,7 @@ import Whisper from './Whisper'
 import { useRealWeather } from './realWeather'
 import { celebrate } from '../confetti'
 import Icon from '../ui/Icon'
+import { isIosNotInstalled } from '../push'
 import './panel.css'
 
 const GardenScene = lazy(() => import('./scene/GardenScene'))
@@ -159,7 +160,14 @@ export default function GardenPanel({ waiting = null }: { waiting?: number | nul
   }, [])
   useEffect(() => {
     document.documentElement.classList.toggle('garden-full', full)
-    return () => document.documentElement.classList.remove('garden-full')
+    if (!full) return () => document.documentElement.classList.remove('garden-full')
+    // Escape leaves the full-screen garden (the browser's own full screen leaves by itself and tells us above)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.documentElement.classList.remove('garden-full')
+    }
   }, [full])
   useEffect(() => {
     if (celebrating) celebrate('big')
@@ -248,6 +256,7 @@ export default function GardenPanel({ waiting = null }: { waiting?: number | nul
         >
           <Icon name={full ? 'close' : 'expand'} size={20} />
         </button>
+        {full && isIosNotInstalled() && <div className="gp-fs-tip">Tip: add the app to your Home Screen to hide Safari's bars too.</div>}
       </div>
 
       {s.dead ? (

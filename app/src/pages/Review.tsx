@@ -10,7 +10,7 @@ import { celebrate } from '../confetti'
 import { unlockPacks } from '../boot'
 import { updateDueCount } from '../push'
 import { markWatered } from '../garden/service'
-import { checkAnswer, grade as scoreFor, hasArabic, hintNext, hintTarget, reason, stripHarakat, type CheckResult, type DiffPart, type Grade } from '../answer'
+import { checkAnswer, grade as scoreFor, hasArabic, retypeDone, hintNext, hintTarget, reason, stripHarakat, type CheckResult, type DiffPart, type Grade } from '../answer'
 import './review.css'
 
 /** The four scores, in plain words. The app picks one for you from your typed answer. */
@@ -366,7 +366,7 @@ export default function Review() {
   function retypeCheck(v: string, enter: boolean) {
     if (!card || !word || retypeOk) return
     const r = checkAnswer(word, card.direction, v)
-    if (r.kind !== 'wrong') {
+    if (retypeDone(r.kind, enter)) {
       setRetypeOk(true)
       inputRef.current?.blur()
       setTimeout(advance, 750)

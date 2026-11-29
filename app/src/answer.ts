@@ -335,6 +335,14 @@ export interface GradeInput {
   justMet?: boolean
 }
 
+/**
+ * The "type it once" step after a miss: while she is still typing, only a perfect answer moves on (a word one letter
+ * short is close enough to count as a slip, so accepting slips here would finish the word for her). On Enter a slip is fine.
+ */
+export function retypeDone(kind: MatchKind, enter: boolean): boolean {
+  return kind === 'exact' || (enter && kind === 'typo')
+}
+
 /** wrong → 1, right with a fix or a hint → 2, exact → 3, exact and quick → 4. */
 export function grade({ kind, hinted, ms, direction, justMet }: GradeInput): Grade {
   if (kind === 'wrong') return 1

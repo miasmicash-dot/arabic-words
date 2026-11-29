@@ -4,6 +4,7 @@ import {
   checkAnswer,
   checkArabic,
   checkEnglish,
+  retypeDone,
   editDistance,
   englishAnswers,
   grade,
@@ -189,5 +190,17 @@ describe('doubled letters', () => {
     expect(checkEnglish('a lott', 'a lot').kind).toBe('typo')
     expect(checkEnglish('sumer', 'summer').kind).toBe('typo')
     expect(checkEnglish('cat', 'dog').kind).toBe('wrong')
+  })
+})
+
+describe('retypeDone', () => {
+  it('only moves on by itself when the word is typed perfectly', () => {
+    expect(retypeDone('exact', false)).toBe(true)
+    expect(retypeDone('typo', false)).toBe(false)
+    expect(retypeDone('typo', true)).toBe(true)
+    expect(retypeDone('wrong', true)).toBe(false)
+  })
+  it('one letter short is a slip, so typing it does not finish the word', () => {
+    expect(checkEnglish('scho', 'school').kind).not.toBe('exact')
   })
 })
