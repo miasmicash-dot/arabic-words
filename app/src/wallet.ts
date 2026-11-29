@@ -1,10 +1,12 @@
-// The points wallet on the phone. On staging the server becomes the source of truth (see api.ts later); until then
-// the phone keeps the wallet itself so the shop and rewards can be tried.
+// The points wallet on the phone. On the staging site the server is the source of truth (see walletServer.ts) and this
+// wallet mirrors it; elsewhere the phone keeps the wallet itself.
 import { useEffect, useState } from 'react'
 import { db, DEFAULT_SETTINGS } from './db'
 import { claimDay, ECON, gift, liveStreak, newWallet, pointsFor, spend, type ClaimResult, type Wallet } from './economy'
 import { keyOf } from './garden/service'
 import { getSession } from './scheduler'
+import { effectiveSettings, SERVER } from './account'
+import { claimViaServer } from './walletServer'
 
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((f) => f())
@@ -17,7 +19,7 @@ export async function loadWallet(): Promise<Wallet> {
   return fresh
 }
 
-async function save(w: Wallet) {
+export async function save(w: Wallet) {
   await db.wallet.put(w)
   changed()
 }
@@ -28,16 +30,17 @@ export async function dailyProgress(now = new Date()): Promise<{ cardsToday: num
   start.setHours(0, 0, 0, 0)
   const cardsToday = await db.reviews.where('reviewedAt').aboveOrEqual(start).count()
   const settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
-  const left = (await getSession(now, settings)).queue.length
+  const left = (await getSession(now, effectiveSettings(settings))).queue.length
   const w = await loadWallet()
   return { cardsToday, target: Math.max(ECON.minCards, cardsToday + left), queueCleared: left === 0, claimed: w.lastSetDay === keyOf(now) }
 }
 
 /** Call when a review session ends: pays for today's daily set if it is finished (once per day). */
-export async function claimToday(now = new Date()): Promise<ClaimResult | null> {
+export async function claimToday(now = new Date(), durationMs = 0): Promise<ClaimResult | null> {
   const settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
   if (settings.dailyNewLimit < ECON.minNewLimit) return null
   const p = await dailyProgress(now)
+  if (SERVER) return claimViaServer({ dayKey: keyOf(now), cardsToday: p.cardsToday, queueCleared: p.queueCleared, durationMs }, loadWallet, save)
   const r = claimDay(await loadWallet(), { dayKey: keyOf(now), cardsToday: p.cardsToday, queueCleared: p.queueCleared }, now.getTime())
   if (r.ok) await save(r.wallet)
   return r

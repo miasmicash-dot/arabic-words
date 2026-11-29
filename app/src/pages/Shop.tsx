@@ -6,6 +6,7 @@ import { ECON, pointsInPounds } from '../economy'
 import { CATALOG, SECTIONS, type Section, type ShopItem } from '../shop/catalog'
 import { buy, useInventory } from '../shop/inventory'
 import { useWallet } from '../wallet'
+import { SERVER } from '../account'
 import '../ui/points.css'
 import '../shop/shop.css'
 
@@ -48,7 +49,14 @@ export default function Shop() {
     if (r.ok) {
       celebrate('small', { x: e.clientX, y: e.clientY })
       setNote(item.section === 'food' ? `${item.emoji} ${item.name} added. Feed from the 🧺 on your garden.` : `${item.emoji} ${item.name} is yours.`)
-    } else setNote(r.reason === 'funds' ? 'Not enough points yet.' : r.reason === 'max' ? 'You already have as many as you can hold.' : 'Something went wrong.')
+    } else
+      setNote(
+        r.reason === 'funds' ? 'Not enough points yet.'
+        : r.reason === 'max' ? 'You already have as many as you can hold.'
+        : r.reason === 'offline' ? 'You need to be online to shop.'
+        : r.reason === 'inactive' ? 'The shop opens again with an active month (see Account).'
+        : 'Something went wrong.',
+      )
   }
 
   return (
@@ -69,7 +77,7 @@ export default function Shop() {
           </small>
           <div className="pts-bar"><i style={{ width: `${Math.min(100, (balance / ECON.monthPrice) * 100)}%` }} /></div>
         </div>
-        <button className="btn ghost" disabled title="Comes with sign-in">Soon</button>
+        {SERVER ? <Link to="/account" className="btn ghost">Redeem</Link> : <button className="btn ghost" disabled title="Comes with sign-in">Soon</button>}
       </section>
 
       <nav className="shop-tabs" aria-label="Shop sections">

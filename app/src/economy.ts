@@ -96,7 +96,9 @@ export type ClaimResult =
 
 /** Records today's daily set: one award per day, streak and freezes updated. Pure. */
 export function claimDay(w: Wallet, c: Claim, at = Date.now()): ClaimResult {
-  if (w.lastSetDay === c.dayKey || w.ledger.some((e) => e.kind === 'day' && e.ref === c.dayKey)) return { ok: false, wallet: w, reason: 'already' }
+  // one award per day, and never for a day before the last paid one (late offline claims arrive in order)
+  if (w.lastSetDay && c.dayKey <= w.lastSetDay) return { ok: false, wallet: w, reason: 'already' }
+  if (w.ledger.some((e) => e.kind === 'day' && e.ref === c.dayKey)) return { ok: false, wallet: w, reason: 'already' }
   if (!dailySetDone(c.cardsToday, c.queueCleared)) return { ok: false, wallet: w, reason: 'not-done' }
   const { streak, freezesUsed } = nextStreak(w.lastSetDay, w.streak, c.dayKey, w.freezes)
   const points = pointsFor(streak)

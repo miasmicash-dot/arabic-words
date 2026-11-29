@@ -73,3 +73,10 @@ describe('spending', () => {
     expect(w.balance).toBe(100)
   })
 })
+
+describe('late claims', () => {
+  it('never pays for a day before the last paid one', () => {
+    const w = perfect(3)
+    expect(claimDay(w, done('2026-01-02')).ok).toBe(false)
+  })
+})

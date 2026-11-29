@@ -8,6 +8,7 @@ import type { GardenState } from '../garden/state'
 import { getPlayerName, setPlayerName } from '../intro/player'
 import { disableRealWeather, enableRealWeather, weatherAllowed } from '../garden/realWeather'
 import Icon, { type IconName } from '../ui/Icon'
+import { ECONOMY } from '../flags'
 
 const pct = (v: number, min: number, max: number) => `${((v - min) / (max - min)) * 100}%`
 
@@ -255,6 +256,19 @@ export default function Settings() {
           />
         </label>
       </Section>
+
+      {ECONOMY && (
+        <Section title="Account">
+          <Link className="row" to="/account">
+            <RowIcon icon="user" color="var(--accent)" />
+            <div className="row-main">
+              <div className="row-title">Account and subscription</div>
+              <div className="row-sub">Sign-in, free trial, paying with points</div>
+            </div>
+            <Icon name="chevronRight" size={18} className="muted" />
+          </Link>
+        </Section>
+      )}
 
       <Section title="Help">
         <button className="row" onClick={() => window.dispatchEvent(new Event('show-tutorial'))}>

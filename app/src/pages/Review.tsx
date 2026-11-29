@@ -10,6 +10,7 @@ import { celebrate } from '../confetti'
 import { unlockPacks } from '../boot'
 import { ECONOMY } from '../flags'
 import { claimToday } from '../wallet'
+import { effectiveSettings } from '../account'
 import type { ClaimResult } from '../economy'
 import { updateDueCount } from '../push'
 import { markWatered } from '../garden/service'
@@ -199,6 +200,7 @@ export default function Review() {
   const [latinNudge, setLatinNudge] = useState(false)
   const [keys, setKeys] = useState(readPref)
   const [tally, setTally] = useState<Tally>({ reviewed: 0, right: 0, fixes: 0, missed: [] })
+  const startedAt = useRef(Date.now())
   const [reward, setReward] = useState<Extract<ClaimResult, { ok: true }> | null>(null)
   const met = useRef(new Set<string>())
   const shownAt = useRef(0)
@@ -211,7 +213,7 @@ export default function Review() {
   useEffect(() => {
     ;(async () => {
       const settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
-      const s = await getSession(new Date(), settings)
+      const s = await getSession(new Date(), effectiveSettings(settings))
       setWords(new Map((await db.words.toArray()).map((w) => [w.id, w])))
       setQueue(s.queue)
       setPhase(phaseFor(s.queue[0]))
@@ -235,7 +237,7 @@ export default function Review() {
       markWatered()
       celebrate('big')
       unlockPacks().then((u) => u && setTimeout(() => celebrate('big'), 1400))
-      if (ECONOMY) claimToday().then((r) => r?.ok && (setReward(r), setTimeout(() => celebrate('big'), 900)))
+      if (ECONOMY) claimToday(new Date(), Date.now() - startedAt.current).then((r) => r?.ok && (setReward(r), setTimeout(() => celebrate('big'), 900)))
     }
     getStats(new Date()).then((s) => updateDueCount(s.dueNow).catch(() => {}))
   }, [finished]) // eslint-disable-line react-hooks/exhaustive-deps

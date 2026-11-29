@@ -8,6 +8,7 @@ import Icon, { type IconName } from '../ui/Icon'
 import PointsCard from '../ui/PointsCard'
 import { ECONOMY } from '../flags'
 import { useWallet } from '../wallet'
+import { effectiveSettings, SERVER, useMe } from '../account'
 
 function greeting(d: Date) {
   const h = d.getHours()
@@ -20,6 +21,7 @@ export default function Home() {
   const [fresh, setFresh] = useState(0)
   const [counted, setCounted] = useState(false)
   const wv = useWallet()
+  const me = useMe()
   const [name, setName] = useState(getPlayerName)
   useEffect(() => {
     const on = () => setName(getPlayerName())
@@ -31,7 +33,7 @@ export default function Home() {
     ;(async () => {
       const now = new Date()
       const settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
-      const s = await getSession(now, settings)
+      const s = await getSession(now, effectiveSettings(settings))
       setDue(s.reviews.length)
       setFresh(s.newCards.length)
       setCounted(true)
@@ -58,7 +60,25 @@ export default function Home() {
 
       <GardenPanel waiting={counted ? due + fresh : null} />
 
-      {ECONOMY && <PointsCard />}
+      {ECONOMY && (!SERVER || me) && <PointsCard />}
+      {SERVER && !me && (
+        <Link to="/account" className="card raised pts-signup">
+          <span aria-hidden>🌱</span>
+          <span>
+            <b>Create your account</b>
+            <small className="muted">Earn points for every daily set, shop for your garden, and get 14 days free.</small>
+          </span>
+        </Link>
+      )}
+      {SERVER && me && !me.active && (
+        <Link to="/account" className="card raised pts-signup warn">
+          <span aria-hidden>⏳</span>
+          <span>
+            <b>Your free trial has ended</b>
+            <small className="muted">Reviews still work. Subscribe or pay with points to learn new words again.</small>
+          </span>
+        </Link>
+      )}
 
       <section className="card raised hero" aria-label="Today">
         <div className="hero-top">
