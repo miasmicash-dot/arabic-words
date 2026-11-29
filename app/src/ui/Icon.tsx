@@ -130,6 +130,7 @@ const PATHS = {
     </>
   ),
   trend: <path d="m4 16.5 5-5 3.5 3.5L20 7.5M15 7.5h5v5" />,
+  bag: <path d="M5.5 8.5h13l-1 11a1.5 1.5 0 0 1-1.5 1.4H8a1.5 1.5 0 0 1-1.5-1.4l-1-11ZM9 8.5V7a3 3 0 0 1 6 0v1.5" />,
 }
 
 export type IconName = keyof typeof PATHS

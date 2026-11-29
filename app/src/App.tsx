@@ -10,14 +10,17 @@ import Intro from './intro/Intro'
 import { syncGarden } from './garden/service'
 import { applyMood, moodOf } from './garden/theme'
 import Icon, { type IconName } from './ui/Icon'
+import { ECONOMY } from './flags'
 import './App.css'
 import './ui/screens.css'
 
 const GardenPreview = lazy(() => import('./pages/GardenPreview'))
+const Shop = lazy(() => import('./pages/Shop'))
 
 const tabs: readonly (readonly [string, string, IconName])[] = [
   ['/', 'Home', 'home'],
   ['/words', 'Words', 'book'],
+  ...(ECONOMY ? ([['/shop', 'Shop', 'bag']] as const) : []),
   ['/progress', 'Progress', 'chart'],
   ['/settings', 'Settings', 'gear'],
 ]
@@ -76,6 +79,7 @@ function Shell() {
             <Route path="/progress" element={<Progress />} />
             <Route path="/words" element={<Words />} />
             <Route path="/settings" element={<Settings />} />
+            {ECONOMY && <Route path="/shop" element={<Suspense fallback={null}><Shop /></Suspense>} />}
             <Route path="/garden-preview" element={<Suspense fallback={null}><GardenPreview /></Suspense>} />
           </Routes>
         </div>

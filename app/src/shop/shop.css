@@ -1,0 +1,53 @@
+.shop { display: grid; gap: 14px; padding-bottom: 24px; }
+.shop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 6px; }
+.shop-title { font-size: 28px; font-weight: 800; letter-spacing: -.01em; }
+.shop-bal { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; font-size: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, #f5c542 26%, transparent), color-mix(in srgb, #f5c542 10%, transparent));
+  border: 1px solid color-mix(in srgb, #f5c542 45%, transparent); }
+.shop-bal b { font-size: 18px; font-weight: 800; }
+
+.shop-month { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 14px 16px; }
+.shop-month-icon { font-size: 30px; }
+.shop-month > div { display: grid; gap: 4px; }
+.shop-month small { font-size: 12.5px; line-height: 1.35; }
+
+.shop-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+.shop-tabs::-webkit-scrollbar { display: none; }
+.shop-tab { flex: none; display: inline-flex; gap: 6px; align-items: center; padding: 9px 16px; border-radius: 99px; font-weight: 650; cursor: pointer;
+  border: 1.5px solid var(--hairline, var(--line)); background: var(--surface-sunk, transparent); color: var(--ink);
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .15s ease; }
+.shop-tab:active { transform: scale(.96); }
+.shop-tab.on { border-color: var(--accent); background: var(--accent-soft, transparent); color: var(--accent); }
+.shop-note { font-size: 13.5px; line-height: 1.4; margin-top: -4px; }
+
+.shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 640px) { .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.shop-item { position: relative; display: grid; gap: 6px; align-content: start; justify-items: center; text-align: center; padding: 16px 12px 12px; }
+.shop-emoji { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 22px; font-size: 34px;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 6%, transparent)); }
+.shop-emoji.big { width: 84px; height: 84px; font-size: 46px; border-radius: 28px; }
+.shop-name { font-weight: 750; line-height: 1.2; }
+.shop-blurb { font-size: 12.5px; line-height: 1.35; min-height: 2.7em; }
+.shop-have { position: absolute; top: 10px; right: 10px; }
+.shop-buy { width: 100%; min-height: 42px; margin-top: 4px; }
+.shop-buy[aria-disabled="true"] { opacity: .55; }
+.shop-foot { text-align: center; font-size: 13.5px; }
+.shop-foot a { color: var(--accent); font-weight: 650; }
+
+.shop-sheet-back { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom)); background: rgba(8, 16, 12, .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  animation: shop-fade .2s ease both; }
+.shop-sheet { width: 100%; max-width: 420px; display: grid; gap: 8px; justify-items: center; text-align: center; padding: 22px 20px 18px; animation: shop-up .32s cubic-bezier(.2, 1.2, .4, 1) both; }
+.shop-sheet p { font-size: 14px; }
+.shop-sheet-sum { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 12px 14px; border-radius: 14px; text-align: left;
+  background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: 14px; }
+.shop-sheet-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.shop-sheet-actions .btn { min-height: 48px; }
+.shop-toast { position: fixed; z-index: 75; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+  padding: 10px 16px; border-radius: 14px; font-size: 14px; color: #fff; background: rgba(20, 30, 24, .88); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .5);
+  animation: shop-up .3s ease both; }
+@keyframes shop-fade { from { opacity: 0; } }
+@keyframes shop-up { from { opacity: 0; transform: translateY(14px); } }
+.shop-toast { animation-name: shop-toast; }
+@keyframes shop-toast { from { opacity: 0; transform: translate(-50%, 14px); } }
+@media (prefers-reduced-motion: reduce) { .shop-sheet-back, .shop-sheet, .shop-toast { animation: none; } }
