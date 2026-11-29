@@ -562,8 +562,29 @@ const BODY = 'M-13,0 C-16,-10 -12,-22 -2,-26 C6,-28 12,-22 12,-12 C12,-6 11,-2 9
 const HAUNCH = 'M-14,0 C-16,-8 -10,-13 -4,-12 C1,-11 2,-5 0,0Z'
 const HEAD = 'M-2.4,-32 C-2.4,-38 2,-41.4 7,-41.4 C12.4,-41.4 16.4,-37.6 16.4,-32 C16.4,-26.6 12.4,-23.4 7,-23.4 C1.8,-23.4 -2.4,-26.6 -2.4,-32Z'
 
-/** Nova sitting. Poses: sit (looks about, tail flicks), look, groom (paw up, licks), blink (slow cat blink). */
-export function Nova({ s, ink, pose = 'sit' }: Art) {
+/** Nova's bell collar and bow (bought in the shop), drawn at her neck and ear. */
+export function NovaBits({ bell, bow, collar, bellAt, bowAt, s, ink }: { bell?: boolean; bow?: boolean; collar: string; bellAt: [number, number]; bowAt: [number, number]; s: S; ink: string }) {
+  return (
+    <g>
+      {bell && (
+        <g>
+          <path d={collar} stroke={s('#c8414b')} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+          <circle cx={bellAt[0]} cy={bellAt[1]} r={1.9} fill={s('#f1c94a')} stroke={ink} strokeWidth={0.5} />
+          <path d={`M${bellAt[0] - 1.2},${bellAt[1] + 0.4} L${bellAt[0] + 1.2},${bellAt[1] + 0.4}`} stroke={ink} strokeWidth={0.4} />
+        </g>
+      )}
+      {bow && (
+        <g transform={`translate(${bowAt[0]},${bowAt[1]})`}>
+          <path d="M0,0 L-4.4,-3 L-4.4,3Z M0,0 L4.4,-3 L4.4,3Z" fill={s('#f07fa8')} stroke={ink} strokeWidth={0.5} strokeLinejoin="round" />
+          <circle cx={0} cy={0} r={1.2} fill={s('#d9567f')} stroke={ink} strokeWidth={0.4} />
+        </g>
+      )}
+    </g>
+  )
+}
+
+/** Nova sitting. Poses: sit (looks about, tail flicks), look, groom (paw up, licks), blink (slow cat blink), knead. */
+export function Nova({ s, ink, pose = 'sit', bell, bow }: Art & { bell?: boolean; bow?: boolean }) {
   const sid = useSid()
   const groom = pose === 'groom'
   const shut = groom || pose === 'blink'
@@ -592,10 +613,12 @@ export function Nova({ s, ink, pose = 'sit' }: Art) {
       </g>
       <path d={BODY} fill="none" stroke={ink} strokeWidth={1} />
       <path d={HAUNCH} fill="none" stroke={ink} strokeWidth={0.9} />
-      <path d="M4,-11 L3.6,-0.6" stroke={w} strokeWidth={3.4} strokeLinecap="round" />
-      <path d="M4,-11 L3.6,-0.6" stroke={ink} strokeWidth={0.4} opacity={0.4} transform="translate(-1.8,0)" />
-      <ellipse cx={3.8} cy={-0.4} rx={2.2} ry={1.2} fill={w} stroke={ink} strokeWidth={0.5} />
-      <g className={groom ? 'cr-pawlift' : undefined}>
+      <g className={pose === 'knead' ? 'fd-paw-a' : undefined}>
+        <path d="M4,-11 L3.6,-0.6" stroke={w} strokeWidth={3.4} strokeLinecap="round" />
+        <path d="M4,-11 L3.6,-0.6" stroke={ink} strokeWidth={0.4} opacity={0.4} transform="translate(-1.8,0)" />
+        <ellipse cx={3.8} cy={-0.4} rx={2.2} ry={1.2} fill={w} stroke={ink} strokeWidth={0.5} />
+      </g>
+      <g className={groom ? 'cr-pawlift' : pose === 'knead' ? 'fd-paw-b' : undefined}>
         <path d="M8.4,-11 L8.6,-0.6" stroke={w} strokeWidth={3.4} strokeLinecap="round" />
         <path d="M8.4,-11 L8.6,-0.6" stroke={ink} strokeWidth={0.4} opacity={0.4} transform="translate(1.8,0)" />
         <ellipse cx={8.8} cy={-0.4} rx={2.2} ry={1.2} fill={w} stroke={ink} strokeWidth={0.5} />
@@ -625,7 +648,9 @@ export function Nova({ s, ink, pose = 'sit' }: Art) {
         <path d="M7.2,-27.4 q-1,1.4 -2.2,0.8 M7.2,-27.4 q1,1.4 2.2,0.8" stroke={ink} strokeWidth={0.5} fill="none" />
         <path d="M3,-27 l-6,-1 M3,-26 l-6,1.2 M11.4,-27 l6,-1 M11.4,-26 l6,1.2" stroke={ink} strokeWidth={0.3} opacity={0.7} />
         {groom && <path className="cr-tongue" d="M6.4,-25.8 q0.8,1.8 1.6,0Z" fill={s('#e98a9a')} />}
+        {bow && <NovaBits bow s={s} ink={ink} collar="" bellAt={[0, 0]} bowAt={[1.6, -42.4]} />}
       </g>
+      {bell && <NovaBits bell s={s} ink={ink} collar="M0.4,-24.6 C4,-22 10.4,-22 14,-24.6" bellAt={[7.2, -21.8]} bowAt={[0, 0]} />}
     </g>
   )
 }

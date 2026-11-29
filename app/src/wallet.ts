@@ -5,6 +5,7 @@ import { db, DEFAULT_SETTINGS } from './db'
 import { claimDay, ECON, gift, liveStreak, newWallet, pointsFor, spend, type ClaimResult, type Wallet } from './economy'
 import { keyOf } from './garden/service'
 import { getSession } from './scheduler'
+import { growPlots } from './garden/grow'
 
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((f) => f())
@@ -39,7 +40,11 @@ export async function claimToday(now = new Date()): Promise<ClaimResult | null> 
   if (settings.dailyNewLimit < ECON.minNewLimit) return null
   const p = await dailyProgress(now)
   const r = claimDay(await loadWallet(), { dayKey: keyOf(now), cardsToday: p.cardsToday, queueCleared: p.queueCleared }, now.getTime())
-  if (r.ok) await save(r.wallet)
+  if (r.ok) {
+    await save(r.wallet)
+    // special trees grow a stage with every finished daily set
+    await growPlots().catch(() => {})
+  }
   return r
 }
 

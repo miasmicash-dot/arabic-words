@@ -5,7 +5,7 @@ import { memo, useMemo } from 'react'
 import { brush, mix, rng, type P } from './ink'
 import { LINES, yAt } from './Landscape'
 import './critters.css'
-import { NOVA } from './Critters'
+import { NOVA, NovaBits } from './Critters'
 import type { Palette } from './palette'
 
 type Shade = (c: string) => string
@@ -306,7 +306,7 @@ export function Badger({ s, ink }: ArtProps) {
 }
 
 /** Nova walking: a small dilute-calico cat, white with grey and cream patches, tail held up. */
-export function NovaWalk({ s, ink, pose }: ArtProps) {
+export function NovaWalk({ s, ink, pose, bell, bow }: ArtProps & { bell?: boolean; bow?: boolean }) {
   const sid = useSid()
   const w = s(NOVA.white)
   const g = s(NOVA.grey)
@@ -343,6 +343,7 @@ export function NovaWalk({ s, ink, pose }: ArtProps) {
         <path d="M26.8,-23.8 L26.8,-21.4" stroke="#141414" strokeWidth={0.8} strokeLinecap="round" />
         <path d="M30.2,-19.6 L31.4,-19.6 L30.8,-18.8Z" fill={s('#d98a92')} />
         <path d="M29,-18.6 l6,-0.8 M29,-18 l6,0.8" stroke={ink} strokeWidth={0.3} opacity={0.7} />
+        {(bell || bow) && <NovaBits bell={bell} bow={bow} s={s} ink={ink} collar="M17.6,-26 C15.4,-22 15.4,-18.6 17.8,-15" bellAt={[17.4, -14.6]} bowAt={[19.4, -30.6]} />}
       </g>
     </g>
   )

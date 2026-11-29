@@ -24,12 +24,29 @@ export interface Ctx {
   still: boolean
   /** the squirrel's once-a-day nut burying, when it has not happened yet today */
   daily: null | { today: string; memory: EggMemory; onBury: (x: number) => void }
+  /** drawing size of this animal (the young in a family are smaller) */
+  size?: number
+  /** garden pieces she owns and where they stand (points economy) */
+  pieces?: Partial<Record<string, P>>
+  /** Nova's bell collar and bow, when she owns them */
+  nova?: { bell: boolean; bow: boolean }
+}
+
+/** What a feeding visit knows: the food, where it lies, and whether this species "lives here" (top fondness). */
+export interface FeedArg {
+  food: string
+  at: P
+  special: boolean
 }
 
 export interface VisitProps {
   seed: number
   ctx: Ctx
   onDone: () => void
+  /** how many come together (families and herds draw their own) */
+  n?: number
+  /** a visit to eat food she put out */
+  feed?: FeedArg
 }
 
 export interface Species extends Entry {
@@ -74,7 +91,7 @@ export interface Simple {
   shadow?: number
   cls?: string
   vars?: React.CSSProperties
-  draw: (a: { s: (c: string) => string; ink: string; pal: Palette; pose: string; look: Look }) => ReactNode
+  draw: (a: { s: (c: string) => string; ink: string; pal: Palette; pose: string; look: Look; ctx: Ctx }) => ReactNode
   story: (r: Rng, c: Ctx) => Beat[]
   tap?: (at: TapAt, r: Rng, c: Ctx) => Beat[] | null
   under?: (u: UnderProps, c: Ctx) => ReactNode
@@ -88,7 +105,7 @@ export function simple(o: Simple) {
     return (
       <Actor
         beats={beats}
-        k={o.k}
+        k={o.k * (ctx.size ?? 1)}
         hit={o.hit}
         head={o.head}
         shadow={o.shadow}
@@ -99,7 +116,7 @@ export function simple(o: Simple) {
         onCall={ctx.call}
         tap={o.tap ? (at) => o.tap!(at, tr, ctx) : undefined}
         under={o.under ? (u) => o.under!(u, ctx) : undefined}
-        art={(look) => o.draw({ s: ctx.pal.shade, ink: ctx.pal.c.ink, pal: ctx.pal, pose: look.pose, look })}
+        art={(look) => o.draw({ s: ctx.pal.shade, ink: ctx.pal.c.ink, pal: ctx.pal, pose: look.pose, look, ctx })}
       />
     )
   }

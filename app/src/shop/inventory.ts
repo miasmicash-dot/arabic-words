@@ -38,6 +38,13 @@ export async function use(id: string): Promise<boolean> {
   return true
 }
 
+/** Adds items without spending points (the garden playground). */
+export async function grant(id: string, count = ITEM[id]?.feeds ?? 1): Promise<void> {
+  const have = (await db.inventory.get(id))?.count ?? 0
+  await db.inventory.put({ id, count: Math.max(0, have + count) })
+  changed()
+}
+
 /** Everything she owns, kept up to date. */
 export function useInventory(): Record<string, number> {
   const [inv, setInv] = useState<Record<string, number>>({})

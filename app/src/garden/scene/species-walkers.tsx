@@ -107,7 +107,7 @@ const nova = simple({
   head: [24, -40],
   shadow: 18,
   vars: { ['--walk' as string]: '.55s' },
-  draw: (a) => (SITS.has(a.pose) ? <g transform="scale(0.95)"><Nova s={a.s} ink={a.ink} pose={a.pose} /></g> : <NovaWalk s={a.s} ink={a.ink} pose={a.pose} />),
+  draw: (a) => (SITS.has(a.pose) ? <g transform="scale(0.95)"><Nova s={a.s} ink={a.ink} pose={a.pose} {...a.ctx.nova} /></g> : <NovaWalk s={a.s} ink={a.ink} pose={a.pose} {...a.ctx.nova} />),
   story: (r, c) => {
     const dir = r.sign()
     const s = story([offEdge(c, dir), onPath(offEdge(c, dir))], onPath, 'walk')
