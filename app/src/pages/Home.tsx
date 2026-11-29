@@ -5,6 +5,9 @@ import { getSession, getStats, type Stats } from '../scheduler'
 import GardenPanel from '../garden/GardenPanel'
 import { gardenTitle, getPlayerName } from '../intro/player'
 import Icon, { type IconName } from '../ui/Icon'
+import PointsCard from '../ui/PointsCard'
+import { ECONOMY } from '../flags'
+import { useWallet } from '../wallet'
 
 function greeting(d: Date) {
   const h = d.getHours()
@@ -16,6 +19,7 @@ export default function Home() {
   const [due, setDue] = useState(0)
   const [fresh, setFresh] = useState(0)
   const [counted, setCounted] = useState(false)
+  const wv = useWallet()
   const [name, setName] = useState(getPlayerName)
   useEffect(() => {
     const on = () => setName(getPlayerName())
@@ -38,7 +42,7 @@ export default function Home() {
   const total = due + fresh
   const now = new Date()
   const date = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
-  const streak = stats?.streak ?? 0
+  const streak = ECONOMY && wv ? wv.streak : (stats?.streak ?? 0)
 
   return (
     <div className="home">
@@ -53,6 +57,8 @@ export default function Home() {
       </header>
 
       <GardenPanel waiting={counted ? due + fresh : null} />
+
+      {ECONOMY && <PointsCard />}
 
       <section className="card raised hero" aria-label="Today">
         <div className="hero-top">

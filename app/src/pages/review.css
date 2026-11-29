@@ -150,3 +150,16 @@ a.rv-cta { display: flex; align-items: center; justify-content: center; text-dec
 @media (prefers-reduced-motion: reduce) {
   .rv *, .rv *::before, .rv *::after { animation: none !important; transition: none !important; }
 }
+
+/* points for the daily set */
+.rv-reward {
+  display: grid; gap: 6px; justify-items: center; padding: 14px; border-radius: 16px; margin-top: 4px;
+  background: linear-gradient(135deg, color-mix(in srgb, #f5c542 22%, transparent), color-mix(in srgb, #f5c542 8%, transparent));
+  border: 1px solid color-mix(in srgb, #f5c542 45%, transparent);
+  animation: rv-pop .6s cubic-bezier(.3,1.6,.5,1) .3s both;
+}
+.rv-reward-total { font-size: 24px; font-weight: 800; color: color-mix(in srgb, #e0a91a 80%, var(--ink)); }
+.rv-reward-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 13px; }
+.rv-reward-parts span { padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.rv-reward-balance { font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .rv-reward { animation: none; } }

@@ -8,6 +8,9 @@ import { db, DEFAULT_SETTINGS, type Direction, type StudyCard, type Word } from 
 import { answerCard, getSession, getStats } from '../scheduler'
 import { celebrate } from '../confetti'
 import { unlockPacks } from '../boot'
+import { ECONOMY } from '../flags'
+import { claimToday } from '../wallet'
+import type { ClaimResult } from '../economy'
 import { updateDueCount } from '../push'
 import { markWatered } from '../garden/service'
 import { checkAnswer, grade as scoreFor, hasArabic, retypeDone, hintNext, hintTarget, reason, stripHarakat, type CheckResult, type DiffPart, type Grade } from '../answer'
@@ -196,6 +199,7 @@ export default function Review() {
   const [latinNudge, setLatinNudge] = useState(false)
   const [keys, setKeys] = useState(readPref)
   const [tally, setTally] = useState<Tally>({ reviewed: 0, right: 0, fixes: 0, missed: [] })
+  const [reward, setReward] = useState<Extract<ClaimResult, { ok: true }> | null>(null)
   const met = useRef(new Set<string>())
   const shownAt = useRef(0)
   const pending = useRef<{ cardId: string; grade: Grade; ms: number } | null>(null)
@@ -231,6 +235,7 @@ export default function Review() {
       markWatered()
       celebrate('big')
       unlockPacks().then((u) => u && setTimeout(() => celebrate('big'), 1400))
+      if (ECONOMY) claimToday().then((r) => r?.ok && (setReward(r), setTimeout(() => celebrate('big'), 900)))
     }
     getStats(new Date()).then((s) => updateDueCount(s.dueNow).catch(() => {}))
   }, [finished]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -403,7 +408,7 @@ export default function Review() {
     )
   }
 
-  if (finished) return <SessionEnd tally={tally} />
+  if (finished) return <SessionEnd tally={tally} reward={reward} />
 
   if (!card || !word) return <p className="muted">Missing word.</p>
 
@@ -569,7 +574,26 @@ export default function Review() {
   )
 }
 
-function SessionEnd({ tally }: { tally: Tally }) {
+/** The points for finishing today's daily set, with what made them up. */
+function Reward({ r }: { r: Extract<ClaimResult, { ok: true }> }) {
+  const { base, bonus, milestone, total } = r.points
+  return (
+    <div className="rv-reward" role="status">
+      <div className="rv-reward-total">
+        <span aria-hidden>🪙</span> +{total} points
+      </div>
+      <div className="rv-reward-parts">
+        <span>Daily set +{base}</span>
+        {bonus > 0 && <span>🔥 Day {r.streak} streak +{bonus}</span>}
+        {milestone > 0 && <span>🏅 {r.streak}-day milestone +{milestone}</span>}
+        {r.freezesUsed > 0 && <span>❄️ A streak freeze kept your streak</span>}
+      </div>
+      <div className="rv-reward-balance muted">Balance {r.wallet.balance.toLocaleString()} points</div>
+    </div>
+  )
+}
+
+function SessionEnd({ tally, reward }: { tally: Tally; reward: Extract<ClaimResult, { ok: true }> | null }) {
   const share = tally.reviewed ? tally.right / tally.reviewed : 0
   const icon = share >= 0.9 ? '🌸' : share >= 0.6 ? '🌿' : '🌱'
   const title = share >= 0.9 ? 'Beautiful work' : share >= 0.6 ? 'Well done' : 'Every review helps'
@@ -584,6 +608,7 @@ function SessionEnd({ tally }: { tally: Tally }) {
           <div className="rv-stat-ok"><b>{tally.right}</b><small>right</small></div>
           <div className="rv-stat-fix"><b>{tally.fixes}</b><small>spelling fixes</small></div>
         </div>
+        {reward && <Reward r={reward} />}
         {tally.missed.length > 0 && (
           <div className="rv-watch">
             <h3>Words to watch</h3>

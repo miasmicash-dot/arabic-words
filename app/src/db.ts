@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Card as FsrsCard } from 'ts-fsrs'
 import type { GardenState } from './garden/state'
+import type { Wallet } from './economy'
 
 export type WordType = 'noun' | 'verb' | 'adj' | 'phrase' | 'number'
 export type Direction = 'en-ar' | 'ar-en'
@@ -81,6 +82,40 @@ export const DEFAULT_SETTINGS: Settings = {
   directions: ['en-ar', 'ar-en'],
 }
 
+/** How many of a shop item she owns (food bags hold several feeds; pieces and seeds count 1 each until used). */
+export interface InventoryItem {
+  id: string
+  count: number
+}
+
+/** How fond a species is of the garden: feeds on different days raise it, a week without food lets it fade. */
+export interface Affinity {
+  /** species id, as in the garden cast */
+  id: string
+  points: number
+  lastFedDay: string | null
+  /** feeding animations she has unlocked (first feed of each food) */
+  seen: string[]
+}
+
+/** A special tree planted in one of the fixed plots. */
+export interface Plot {
+  /** plot slot, "p1".."p6" */
+  id: string
+  tree: string
+  plantedDay: string
+  /** daily sets finished since planting; the tree grows a stage with each */
+  growth: number
+}
+
+/** Something done offline that the server still has to hear about. */
+export interface PendingAction {
+  id?: number
+  kind: 'claim' | 'buy' | 'redeem'
+  payload: unknown
+  at: number
+}
+
 /** The single persisted garden (gamified home scene). */
 export interface GardenRecord {
   id: 'main'
@@ -93,6 +128,11 @@ class VocabDB extends Dexie {
   reviews!: EntityTable<ReviewLog, 'id'>
   settings!: EntityTable<Settings, 'id'>
   garden!: EntityTable<GardenRecord, 'id'>
+  wallet!: EntityTable<Wallet, 'id'>
+  inventory!: EntityTable<InventoryItem, 'id'>
+  affinity!: EntityTable<Affinity, 'id'>
+  plots!: EntityTable<Plot, 'id'>
+  pending!: EntityTable<PendingAction, 'id'>
 
   constructor() {
     super('arabic-srs')
@@ -109,6 +149,20 @@ class VocabDB extends Dexie {
       reviews: '++id, cardId, wordId, reviewedAt',
       settings: 'id',
       garden: 'id',
+    })
+    // v3 adds the points economy (wallet, shop inventory, animal affinity, special-tree plots, claims waiting to be sent).
+    // Every older store is kept as it was, so nothing on the phone is lost.
+    this.version(3).stores({
+      words: 'id, type, frequencyRank, topic',
+      cards: 'id, wordId, direction, due, introduced',
+      reviews: '++id, cardId, wordId, reviewedAt',
+      settings: 'id',
+      garden: 'id',
+      wallet: 'id',
+      inventory: 'id',
+      affinity: 'id',
+      plots: 'id',
+      pending: '++id, kind',
     })
   }
 }
