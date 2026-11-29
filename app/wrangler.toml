@@ -1,0 +1,11 @@
+# Staging site only (Cloudflare Pages + Functions). The live app stays on GitHub Pages and the reminders Worker in
+# worker/ is separate. Deploy: npm run build:staging && npx wrangler pages deploy (run from app/).
+name = "arabic-words-staging"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "arabic-words-staging"
+database_id = "8ab91795-0a12-463b-a602-d0b11782fe15"
