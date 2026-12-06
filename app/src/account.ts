@@ -35,6 +35,8 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+  // anything that isn't the server's JSON (an offline page, a captive portal) counts as unreachable
+  if (!(res.headers.get('content-type') ?? '').includes('application/json')) throw new ApiError(0, 'The server could not be reached.')
   const data = (await res.json().catch(() => ({}))) as T & { error?: string; reason?: string }
   if (!res.ok && res.status !== 409) throw new ApiError(res.status, data.error ?? `Error ${res.status}`)
   return data
@@ -64,6 +66,31 @@ function setMe(me: Me | null) {
 
 export const cachedMe = () => cached
 
+// ----- people who used the app before accounts -----
+// Entering the secret code (101) on the Account screen lets this phone carry on as before: no sign-up, no trial or
+// paywall, and points, shop items and all progress stay on the phone. Signing in later still works.
+const LEGACY_KEY = 'legacy-access'
+export const LEGACY_CODE = '101'
+export const isLegacy = () => {
+  try {
+    return localStorage.getItem(LEGACY_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+export function applyLegacyCode(code: string): boolean {
+  if (code.trim() !== LEGACY_CODE) return false
+  try {
+    localStorage.setItem(LEGACY_KEY, '1')
+  } catch {
+    return false
+  }
+  listeners.forEach((f) => f())
+  return true
+}
+/** True when points and purchases go through the server: the staging build, unless this phone uses its old account and isn't signed in. */
+export const serverMode = () => SERVER && (cached !== null || !isLegacy())
+
 /** Refreshes the learner from the server (null when signed out; the cached copy when offline). */
 export async function refreshMe(): Promise<Me | null> {
   try {
@@ -89,7 +116,7 @@ export function useMe(): Me | null {
 
 /** After the trial, without an active month, no new words are introduced (reviews of known words still run). */
 export function effectiveSettings(s: Settings): Settings {
-  if (!SERVER) return s
+  if (!SERVER || isLegacy()) return s
   return cached && cached.active ? s : { ...s, dailyNewLimit: 0 }
 }
 

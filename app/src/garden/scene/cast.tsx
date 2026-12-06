@@ -7,13 +7,15 @@ import { SMALL } from './species-small'
 import { WALKERS } from './species-walkers'
 import { WILD } from './species-wild'
 import { PIECE_CAST } from './pieces-cast'
-import { FEEDS, SOLO } from './feeding'
+import { HOME_CAST } from './lives-here'
+import { SOLO } from './feeding'
+import { feedDef } from './feeds'
 import { groupSize } from '../affinity'
 
-export const CAST: Record<string, Species> = { ...WALKERS, ...SMALL, ...WILD, ...PIECE_CAST }
+export const CAST: Record<string, Species> = { ...WALKERS, ...SMALL, ...WILD, ...PIECE_CAST, ...HOME_CAST }
 
-/** Cast entries that are not a species of their own (a scene, or a visit to a garden piece). */
-export const NOT_SPECIES = new Set(['apples', 'chase', ...Object.keys(PIECE_CAST)])
+/** Cast entries that are not a species of their own (a scene, a visit to a garden piece, a "lives here" story). */
+export const NOT_SPECIES = new Set(['apples', 'chase', 'duckling', ...Object.keys(PIECE_CAST), ...Object.keys(HOME_CAST)])
 /** Ids of the species drawn in the garden (for the Garden Journal). */
 export const SPECIES_IDS = Object.keys(CAST).filter((id) => !NOT_SPECIES.has(id))
 /** Species drawn in the garden, for the count and the playground. */
@@ -57,14 +59,26 @@ function Party({ C, n, seed, ctx, onDone, feed, pond }: { C: (p: VisitProps) => 
   )
 }
 
-export function Cast({ layer, visits, ctx, onDone, levels, feedOf }: { layer: Layer; visits: Visit[]; ctx: Ctx; onDone: (id: number) => void; levels?: Record<string, number>; feedOf?: (v: Visit) => FeedArg | null }) {
+export function Cast({ layer, visits, ctx: base, onDone, levels, feedOf, onFood }: {
+  layer: Layer
+  visits: Visit[]
+  ctx: Ctx
+  onDone: (id: number) => void
+  levels?: Record<string, number>
+  feedOf?: (v: Visit) => FeedArg | null
+  /** a feeding visitor ate (`bite`) or picked up (`take`) a portion of the food it came for */
+  onFood?: (drop: number, name: string) => void
+}) {
   return (
     <>
       {visits.map((v) => {
         const sp = CAST[v.sp]
         const feed = v.feed && feedOf ? feedOf(v) : null
-        const fd = feed ? FEEDS[v.sp] : undefined
+        const fd = feed ? feedDef(v.sp, feed.food) : undefined
         if (!sp || (fd ? fd.layer : sp.layer) !== layer) return null
+        const drop = v.feed?.drop
+        // each feeding visitor eats only from its own food
+        const ctx: Ctx = fd && drop !== undefined && onFood ? { ...base, call: (n) => (n === 'bite' || n === 'take' ? onFood(drop, n) : base.call(n)) } : base
         const C = fd ? fd.Comp : sp.Comp
         const level = levels?.[v.sp] ?? 0
         let n = level > 1 && !SOLO.has(v.sp) ? groupSize(level, v.seed) : 1

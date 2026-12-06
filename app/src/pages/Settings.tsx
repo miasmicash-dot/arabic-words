@@ -289,7 +289,7 @@ export default function Settings() {
             learn.
           </p>
         </details>
-        {import.meta.env.DEV && (
+        {(import.meta.env.DEV || ECONOMY) && (
           <Link to="/garden-preview" className="row">
             <RowIcon icon="sparkle" color="#9b6fd0" />
             <div className="row-main">

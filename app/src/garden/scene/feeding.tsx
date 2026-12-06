@@ -14,24 +14,25 @@ import './feeding.css'
 
 // ---------- where the food goes ----------
 
-export type Spot = 'path' | 'ground' | 'fence' | 'pond' | 'bank' | 'meadow' | 'plant'
-export const SPOT_LAYER: Record<Spot, Layer> = { path: 'front', ground: 'front', fence: 'front', plant: 'front', pond: 'pond', bank: 'pond', meadow: 'far' }
+export type Spot = 'path' | 'ground' | 'fence' | 'post' | 'pond' | 'bank' | 'meadow' | 'plant'
+export const SPOT_LAYER: Record<Spot, Layer> = { path: 'front', ground: 'front', fence: 'front', post: 'front', plant: 'front', pond: 'pond', bank: 'pond', meadow: 'far' }
 /** food drawn smaller far away */
-export const SPOT_SCALE: Record<Spot, number> = { path: 1, ground: 1, fence: 0.9, plant: 1, pond: 0.9, bank: 0.85, meadow: 0.5 }
+export const SPOT_SCALE: Record<Spot, number> = { path: 1, ground: 1, fence: 0.9, post: 0.9, plant: 1, pond: 0.9, bank: 0.85, meadow: 0.5 }
+/** where a seed cake hangs: under the top rail of the fence */
+export const POST_HOOK: P = FENCE.rail(-24)
 /** how many bites a portion of food lasts */
 export const PORTIONS = 3
 
-const PCX = 258
-const WATER = 557
-const onWater = (x: number) => WATER + Math.max(0, 1 - Math.abs(x - PCX) / 100) * 3
-const midY = (x: number) => yAt(LINES.mid, x) + 6
+export const PCX = 258
+export const WATER = 557
+export const onWater = (x: number) => WATER + Math.max(0, 1 - Math.abs(x - PCX) / 100) * 3
+export const midY = (x: number) => yAt(LINES.mid, x) + 6
 export const deerGround = (x: number) => Math.min(552, yAt(LINES.near, x) + 14 + Math.max(0, 1 - Math.abs(x - 200) / 60) * 24)
-const mid = (c: Ctx) => (c.view.x0 + c.view.x1) / 2
-const clampX = (c: Ctx, x: number, m = 50) => Math.max(c.view.x0 + m, Math.min(c.view.x1 - m, x))
+export const mid = (c: Ctx) => (c.view.x0 + c.view.x1) / 2
+export const clampX = (c: Ctx, x: number, m = 50) => Math.max(c.view.x0 + m, Math.min(c.view.x1 - m, x))
 
-/** A spot in the garden for this food and this eater. */
-export function placeFood(sp: string, food: string, c: Ctx, r: Rng): { at: P; spot: Spot } {
-  const spot = FEEDS[sp]?.spot(food) ?? 'ground'
+/** A place in the garden for food that goes in this kind of spot (see feedDef in feeds.ts for which spot). */
+export function placeFood(spot: Spot, c: Ctx, r: Rng): { at: P; spot: Spot } {
   const span = c.view.x1 - c.view.x0
   // left or right of the main plant, away from its trunk and the rabbit's burrow
   const side = () => {
@@ -54,6 +55,8 @@ export function placeFood(sp: string, food: string, c: Ctx, r: Rng): { at: P; sp
       const f = c.pieces?.['piece-feeder']
       return { spot, at: f ?? FENCE.rail(-14) }
     }
+    case 'post':
+      return { spot, at: POST_HOOK }
     case 'plant':
       return { spot, at: [clampX(c, c.plant.x + 66), c.plant.y + 12] }
     case 'pond': {
@@ -75,7 +78,7 @@ export function placeFood(sp: string, food: string, c: Ctx, r: Rng): { at: P; sp
 // ---------- the food itself ----------
 
 const CARROT = 'M-7,-1.8 C-2,-2.4 3,-1.2 7.5,0 C3,1.2 -2,2.4 -7,1.8Z'
-function Carrot({ s, ink, len = 1 }: { s: (c: string) => string; ink: string; len?: number }) {
+export function Carrot({ s, ink, len = 1 }: { s: (c: string) => string; ink: string; len?: number }) {
   return (
     <g>
       <g transform={`translate(-7,0) scale(${len.toFixed(2)},1) translate(7,0)`}><path d={CARROT} fill={s('#ef8a2c')} stroke={ink} strokeWidth={0.6} /></g>
@@ -106,7 +109,7 @@ function Dish({ s, ink, n, color }: { s: (c: string) => string; ink: string; n: 
     </g>
   )
 }
-function Apple({ s, ink, c = '#cf3a2c' }: { s: (c: string) => string; ink: string; c?: string }) {
+export function Apple({ s, ink, c = '#cf3a2c' }: { s: (c: string) => string; ink: string; c?: string }) {
   return (
     <g>
       <circle cx={0} cy={-3.4} r={3.6} fill={s(c)} stroke={ink} strokeWidth={0.6} />
@@ -213,6 +216,76 @@ export function FoodArt({ food, left, pal, onWaterTop }: { food: string; left: n
           <path d="M-4,-8 C-2,-6 1,-7 3,-5" stroke={s('#cdb4ad')} strokeWidth={0.8} fill="none" />
         </g>
       )
+    case 'food-berries':
+      return (
+        <g>
+          <path d="M-9,-2 L9,-2 L7,1 L-7,1Z" fill={s('#d8c9a8')} stroke={ink} strokeWidth={0.6} />
+          {Array.from({ length: n * 3 }, (_, i) => <circle key={i} cx={-6 + (i % 5) * 3} cy={-3.4 - Math.floor(i / 5) * 2.2} r={1.6} fill={s(i % 3 === 2 ? '#b0283c' : '#3a4a8a')} stroke={ink} strokeWidth={0.3} />)}
+          <path d="M5,-6 C7,-9 10,-9 11,-7 C9,-6 7,-6 5,-6Z" fill={s('#5f9e45')} stroke={ink} strokeWidth={0.3} />
+        </g>
+      )
+    case 'food-sunflower':
+      return (
+        <g>
+          <path d="M0,0 L0,-16" stroke={s('#7a5a3c')} strokeWidth={1.4} />
+          <g transform="translate(0,-20) rotate(-14)">
+            {Array.from({ length: 12 }, (_, i) => <ellipse key={i} cx={0} cy={-6.4} rx={1.5} ry={3} transform={`rotate(${i * 30})`} fill={s('#f4c430')} stroke={ink} strokeWidth={0.3} />)}
+            <circle r={5} fill={s('#6b4422')} stroke={ink} strokeWidth={0.5} />
+            {Array.from({ length: 3 - n }, (_, i) => <circle key={i} cx={-2 + i * 2.2} cy={-1 + (i % 2) * 2} r={1.3} fill={s('#c9a46a')} />)}
+            {Array.from({ length: 6 }, (_, i) => <circle key={`d${i}`} cx={((i * 7) % 6) - 2.5} cy={((i * 5) % 6) - 2.5} r={0.45} fill={s('#e9d28a')} />)}
+          </g>
+        </g>
+      )
+    case 'food-clover':
+      return (
+        <g>
+          {Array.from({ length: n + 1 }, (_, i) => (
+            <g key={i} transform={`translate(${-7 + i * 5},${-(i % 2)})`}>
+              <path d="M0,0 L0,-5" stroke={s('#4f8a3a')} strokeWidth={0.7} />
+              {[0, 120, 240].map((a) => <circle key={a} cx={0} cy={-2.2} r={1.8} transform={`translate(0,-5) rotate(${a}) translate(0,0)`} fill={s('#6fb24c')} stroke={ink} strokeWidth={0.3} />)}
+              {i % 2 === 0 && <circle cx={1.6} cy={-8.4} r={1.4} fill={s('#f3e9f2')} stroke={s('#d6a3c9')} strokeWidth={0.5} />}
+            </g>
+          ))}
+        </g>
+      )
+    case 'food-peas':
+      return (
+        <g className="fd-bob">
+          {Array.from({ length: n * 4 }, (_, i) => <circle key={i} cx={((i * 29) % 23) - 11} cy={((i * 7) % 3) - 1} r={1.1} fill={s('#7cc24a')} stroke={ink} strokeWidth={0.25} />)}
+          <ellipse cx={0} cy={0.6} rx={13} ry={2.4} fill="none" stroke="#e6f6ff" strokeWidth={0.6} opacity={0.6} />
+        </g>
+      )
+    case 'food-pumpkin':
+      return (
+        <g>
+          {Array.from({ length: n }, (_, i) => (
+            <g key={i} transform={`translate(${-6 + i * 6},${i === 1 ? 0.8 : 0}) rotate(${i * 18 - 14})`}>
+              <path d="M-3.4,0 L-2.6,-4.6 C-1,-5.6 1,-5.6 2.6,-4.6 L3.4,0Z" fill={s('#ee8a2a')} stroke={ink} strokeWidth={0.5} />
+              <path d="M-2.6,-4.6 C-1,-5.6 1,-5.6 2.6,-4.6 L2.2,-3.6 C1,-4.3 -1,-4.3 -2.2,-3.6Z" fill={s('#f6d27a')} />
+            </g>
+          ))}
+        </g>
+      )
+    case 'food-seedcake':
+      return (
+        <g>
+          <path d="M0,0 L0,3" stroke={s('#6a8a4a')} strokeWidth={0.7} />
+          <g transform={`scale(1,${(0.4 + 0.6 * f).toFixed(2)})`}>
+            <path d="M-5,3 L5,3 L5,14 L-5,14Z" fill={s('#c9a46a')} stroke={ink} strokeWidth={0.6} />
+            {specks(['#3a2e22', '#b0283c', '#e9d28a'], 9, 4, 9)}
+          </g>
+          <path d="M-6,2.8 L6,2.8" stroke={s('#6a8a4a')} strokeWidth={0.8} />
+        </g>
+      )
+    case 'food-crickets':
+      return (
+        <g>
+          {Array.from({ length: n * 2 }, (_, i) => (
+            <path key={i} transform={`translate(${-5 + i * 2},${-3.6 - (i % 2)}) rotate(${i * 40 - 30})`} d="M-1.6,0 C-1,-0.8 1,-0.8 1.6,0 C1,0.6 -1,0.6 -1.6,0Z M1,-0.3 l1.6,-1.2" fill={s('#8a6a3a')} stroke={ink} strokeWidth={0.25} />
+          ))}
+          <path d="M-8,-3 C-8,0 8,0 8,-3Z" fill={s('#b9b2a6')} stroke={ink} strokeWidth={0.6} />
+        </g>
+      )
     default:
       if (food.startsWith('fruit-')) {
         const c = FRUIT[food.slice(6)] ?? FRUIT.apple
@@ -224,10 +297,10 @@ export function FoodArt({ food, left, pal, onWaterTop }: { food: string; left: n
 
 // ---------- writing feeding stories ----------
 
-const sideOf = (c: Ctx, x: number) => (x > mid(c) ? 1 : -1)
-const toward = (from: number, to: number) => (to >= from ? 1 : -1) as 1 | -1
+export const sideOf = (c: Ctx, x: number) => (x > mid(c) ? 1 : -1)
+export const toward = (from: number, to: number) => (to >= from ? 1 : -1) as 1 | -1
 
-interface FeedSimple {
+export interface FeedSimple {
   k: number
   hit?: [number, number, number, number]
   head?: P
@@ -241,7 +314,7 @@ interface FeedSimple {
  * One animal coming to eat. `take` picks a piece up (it shows in its mouth or paws: `held` = 1), `nibble` eats a
  * third of what it holds, `gone` finishes it; `bite` eats a portion where it lies.
  */
-function feeder(o: FeedSimple) {
+export function feeder(o: FeedSimple) {
   function FeedVisit({ seed, ctx, onDone, feed }: VisitProps) {
     const f = feed ?? { food: 'food-seeds', at: [ctx.plant.x + 120, onPath(ctx.plant.x + 120) + 11] as P, special: false }
     const [beats] = useState(() => o.story(rng(seed), ctx, f))
@@ -276,12 +349,12 @@ function feeder(o: FeedSimple) {
 }
 
 /** A group drawn by one component (flocks, ducklings, herds): `n` members, onDone when the last one leaves. */
-function useGroupDone(n: number, onDone: () => void) {
+export function useGroupDone(n: number, onDone: () => void) {
   const [, setLeft] = useState(n)
   return () => setLeft((l) => { if (l <= 1) setTimeout(onDone, 0); return l - 1 })
 }
 
-const bites = (s: ReturnType<typeof story>, n: number, pose: string, ms: [number, number], r: Rng, between?: [string, number]) => {
+export const bites = (s: ReturnType<typeof story>, n: number, pose: string, ms: [number, number], r: Rng, between?: [string, number]) => {
   for (let i = 0; i < n; i++) {
     s.wait(r.range(ms[0], ms[1]), pose, { call: 'bite' })
     if (between) s.wait(between[1], between[0])
@@ -387,7 +460,7 @@ const squirrel = feeder({
 const NAP = new Set(['nap'])
 const NOVA_SIT = new Set(['sit', 'groom', 'look', 'blink', 'knead'])
 /** Nova asleep: a round loaf with her tail curled round, breathing slowly. */
-function NovaNap({ s, ink, bell, bow }: { s: (c: string) => string; ink: string; bell?: boolean; bow?: boolean }) {
+export function NovaNap({ s, ink, bell, bow }: { s: (c: string) => string; ink: string; bell?: boolean; bow?: boolean }) {
   const w = s(NOVA.white)
   const g = s(NOVA.grey)
   const cr = s(NOVA.cream)
@@ -474,7 +547,7 @@ const deer = feeder({
 
 // ---------- the far meadow (big grazers, drawn a little nearer than the far hills) ----------
 
-function meadowStart(c: Ctx, dir: number, off = 0): P {
+export function meadowStart(c: Ctx, dir: number, off = 0): P {
   const x = (dir > 0 ? c.view.x0 - 80 : c.view.x1 + 80) + off
   return [x, midY(x)]
 }
@@ -502,7 +575,7 @@ const horse = feeder({
   },
 })
 
-function herdFeeder(kind: Herd, o: { k: number; speed: number; extra: (s: ReturnType<typeof story>, r: Rng, dir: number, f: FeedArg) => void; pose?: string; vars?: React.CSSProperties }) {
+export function herdFeeder(kind: Herd, o: { k: number; speed: number; extra: (s: ReturnType<typeof story>, r: Rng, dir: number, f: FeedArg) => void; pose?: string; vars?: React.CSSProperties }) {
   return feeder({
     k: o.k,
     hit: [-8, -12, 18, 14],
@@ -674,7 +747,7 @@ const swan = feeder({
   hit: [-15, -22, 30, 23],
   head: [10, -20],
   draw: (a) => <Swan ink={a.ink} pose={a.pose} />,
-  story: (r, c, f) => {
+  story: (r, _c, f) => {
     const dir = f.at[0] < PCX ? 1 : -1
     const x0 = dir > 0 ? 170 : 348
     const s = story([x0, onWater(x0)], onWater, 'swim')
@@ -776,8 +849,8 @@ const kingfisher = feeder({
 
 // ---------- birds and small things in front ----------
 
-const bird = (body: string, belly: string) => (a: { s: (c: string) => string; ink: string; pose: string }) => <Songbird body={a.s(body)} belly={a.s(belly)} ink={a.ink} pose={a.pose} />
-function flyIn(c: Ctx, r: Rng, to: P) {
+export const bird = (body: string, belly: string) => (a: { s: (c: string) => string; ink: string; pose: string }) => <Songbird body={a.s(body)} belly={a.s(belly)} ink={a.ink} pose={a.pose} />
+export function flyIn(c: Ctx, r: Rng, to: P) {
   const dir = to[0] < mid(c) ? 1 : -1
   const s = story([offEdge(c, dir, 40), r.range(300, 380)], undefined, 'fly')
   s.xy((s.x + to[0]) / 2, to[1] - r.range(40, 90), r.range(1000, 1400), 'fly', { ease: EASE.lin })
@@ -923,7 +996,7 @@ const chipmunk = feeder({
       <Chipmunk s={a.s} ink={a.ink} pose={a.pose} />
     </g>
   ),
-  story: (r, c, f) => {
+  story: (_r, c, f) => {
     const [fx, fy] = f.at
     const dir = -sideOf(c, fx)
     const g = band(0.55)
@@ -1052,7 +1125,7 @@ const caterpillar = feeder({
 })
 
 // nectar flowers by the plant: three blooms in a pot
-const blooms = (f: FeedArg): P[] => [-6, 0, 6].map((x) => [f.at[0] + x, f.at[1] - 14] as P)
+export const blooms = (f: FeedArg): P[] => [-6, 0, 6].map((x) => [f.at[0] + x, f.at[1] - 14] as P)
 
 const honeybee = feeder({
   k: 1.4,
@@ -1189,10 +1262,3 @@ export const FEEDS: Record<string, FeedDef> = {
 
 /** Species that never come as a group (there is only one Nova). */
 export const SOLO = new Set(['nova'])
-
-/** Can this species come to eat right now? (pond food needs the pond) */
-export function canEatNow(sp: string, pond: boolean): boolean {
-  const d = FEEDS[sp]
-  if (!d) return false
-  return pond || (d.spot('') !== 'pond' && d.spot('') !== 'bank')
-}

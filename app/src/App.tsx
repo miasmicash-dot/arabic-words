@@ -11,7 +11,7 @@ import { syncGarden } from './garden/service'
 import { applyMood, moodOf } from './garden/theme'
 import Icon, { type IconName } from './ui/Icon'
 import { ECONOMY } from './flags'
-import { SERVER } from './account'
+import { serverMode } from './account'
 import { flushPending } from './walletServer'
 import { loadWallet, save } from './wallet'
 import './App.css'
@@ -19,6 +19,7 @@ import './ui/screens.css'
 
 const GardenPreview = lazy(() => import('./pages/GardenPreview'))
 const Shop = lazy(() => import('./pages/Shop'))
+const Journal = lazy(() => import('./pages/Journal'))
 const Account = lazy(() => import('./pages/Account'))
 const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })))
 const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })))
@@ -39,9 +40,9 @@ export default function App() {
   useEffect(() => {
     boot().then(() => {
       setReady(true)
-      if (SERVER) {
+      {
         // send any daily set finished offline, now and whenever the phone comes back online
-        const flush = () => flushPending(loadWallet, save).catch(() => {})
+        const flush = () => (serverMode() ? flushPending(loadWallet, save).catch(() => {}) : undefined)
         flush()
         window.addEventListener('online', flush)
       }
@@ -92,6 +93,7 @@ function Shell() {
             <Route path="/words" element={<Words />} />
             <Route path="/settings" element={<Settings />} />
             {ECONOMY && <Route path="/shop" element={<Suspense fallback={null}><Shop /></Suspense>} />}
+            {ECONOMY && <Route path="/journal" element={<Suspense fallback={null}><Journal /></Suspense>} />}
             {ECONOMY && <Route path="/account" element={<Suspense fallback={null}><Account /></Suspense>} />}
             {ECONOMY && <Route path="/terms" element={<Suspense fallback={null}><Terms /></Suspense>} />}
             {ECONOMY && <Route path="/privacy" element={<Suspense fallback={null}><Privacy /></Suspense>} />}

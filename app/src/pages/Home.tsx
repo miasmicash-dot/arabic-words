@@ -8,7 +8,7 @@ import Icon, { type IconName } from '../ui/Icon'
 import PointsCard from '../ui/PointsCard'
 import { ECONOMY } from '../flags'
 import { useWallet } from '../wallet'
-import { effectiveSettings, SERVER, useMe } from '../account'
+import { effectiveSettings, serverMode, useMe } from '../account'
 
 function greeting(d: Date) {
   const h = d.getHours()
@@ -60,8 +60,8 @@ export default function Home() {
 
       <GardenPanel waiting={counted ? due + fresh : null} />
 
-      {ECONOMY && (!SERVER || me) && <PointsCard />}
-      {SERVER && !me && (
+      {ECONOMY && (!serverMode() || me) && <PointsCard />}
+      {serverMode() && !me && (
         <Link to="/account" className="card raised pts-signup">
           <span aria-hidden>🌱</span>
           <span>
@@ -70,7 +70,7 @@ export default function Home() {
           </span>
         </Link>
       )}
-      {SERVER && me && !me.active && (
+      {serverMode() && me && !me.active && (
         <Link to="/account" className="card raised pts-signup warn">
           <span aria-hidden>⏳</span>
           <span>

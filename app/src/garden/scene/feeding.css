@@ -40,6 +40,9 @@
 @keyframes fd-bathe { from { transform: rotate(-9deg); } to { transform: rotate(9deg) translateY(.6px); } }
 .pose-perch .pt-tail { animation: st-tail 1.4s ease-in-out infinite alternate; }
 
+.fd-wag { animation: fd-wag .22s ease-in-out infinite alternate; transform-box: view-box; transform-origin: -6px -5px; }
+@keyframes fd-wag { from { transform: rotate(-8deg); } to { transform: rotate(10deg); } }
+
 /* garden pieces */
 .fd-flicker { animation: fd-flicker 2.8s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 50%; }
 @keyframes fd-flicker { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(.96); } }

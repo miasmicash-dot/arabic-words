@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { db, type InventoryItem } from '../db'
 import { addFreeze, loadWallet, save, spendPoints } from '../wallet'
-import { refreshMe, SERVER } from '../account'
+import { refreshMe, serverMode } from '../account'
 import { mirror, spendViaServer } from '../walletServer'
 import { ITEM, type ShopItem } from './catalog'
 
@@ -21,7 +21,8 @@ export async function buy(id: string): Promise<BuyResult> {
   const item: ShopItem | undefined = ITEM[id]
   if (!item) return { ok: false, reason: 'unknown' }
   if (item.max && (await owned(id)) >= item.max) return { ok: false, reason: 'max' }
-  if (SERVER) {
+  const server = serverMode()
+  if (server) {
     // the server checks the price and the balance; the local wallet then mirrors it
     const r = await spendViaServer(id, String(Date.now()))
     if (r !== 'ok') return { ok: false, reason: r }
@@ -29,7 +30,7 @@ export async function buy(id: string): Promise<BuyResult> {
     if (me) await mirror(me, loadWallet, save)
   } else if (!(await spendPoints(item.price, 'buy', `${id}@${Date.now()}`))) return { ok: false, reason: 'funds' }
   if (id === 'extra-freeze') {
-    if (!SERVER) await addFreeze()
+    if (!server) await addFreeze()
   }
   else {
     const have = (await db.inventory.get(id))?.count ?? 0

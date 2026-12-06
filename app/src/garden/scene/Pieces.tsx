@@ -3,6 +3,7 @@
 import { memo } from 'react'
 import { mix, type P } from './ink'
 import type { Palette } from './palette'
+import { FENCE } from './Critters'
 
 /** Where each piece stands (its foot), in scene units. */
 export const PIECE_AT: Record<string, P> = {
@@ -15,7 +16,14 @@ export const PIECE_AT: Record<string, P> = {
   'piece-lanterns': [560, 600],
   'piece-hoghouse': [872, 598],
   'piece-cushion': [706, 656],
+  'piece-garland': [FENCE.x, FENCE.base],
+  'piece-crescent': [478, 548],
+  'piece-logpile': [830, 652],
+  'piece-butterflies': [300, 645],
+  'piece-dovecote': [778, 546],
 }
+/** Every piece that has its own drawing (the tests check each shop piece is here). */
+export const PIECE_ART = new Set(Object.keys(PIECE_AT))
 /** where things perch or sit on a piece */
 export const FEEDER_TRAY: P = [PIECE_AT['piece-feeder'][0], PIECE_AT['piece-feeder'][1] - 47]
 export const BATH_RIM: P = [PIECE_AT['piece-bath'][0], PIECE_AT['piece-bath'][1] - 25]
@@ -23,6 +31,22 @@ export const HOTEL_HOLES: P[] = [-5, 0, 5].map((dx, i) => [PIECE_AT['piece-beeho
 export const LILY_PADS: P[] = [[205, 560], [236, 566], [296, 564], [322, 558]]
 export const LANTERNS: P[] = [[395, 592], [560, 602], [782, 606]]
 export const STONES: P[] = [[448, 652], [478, 658], [508, 653], [538, 659], [568, 655]]
+/** the garland hangs from post to post along the fence; little lanterns hang from it */
+const GL: P = FENCE.postL
+const GR: P = FENCE.postR
+const sag = (t: number): P => [GL[0] + (GR[0] - GL[0]) * t, GL[1] + (GR[1] - GL[1]) * t + Math.sin(t * Math.PI) * 14]
+export const GARLAND_LIGHTS: P[] = [0.14, 0.3, 0.46, 0.62, 0.78, 0.92].map(sag)
+/** points on the garland string where small birds can sit */
+export const GARLAND_PERCH: P[] = [0.22, 0.38, 0.7].map(sag)
+export const CRESCENT_TOP: P = [PIECE_AT['piece-crescent'][0] + 2, PIECE_AT['piece-crescent'][1] - 62]
+export const LOGS_TOP: P = [PIECE_AT['piece-logpile'][0] + 2, PIECE_AT['piece-logpile'][1] - 15]
+export const LOG_HOLE: P = [PIECE_AT['piece-logpile'][0] - 10, PIECE_AT['piece-logpile'][1] - 5]
+export const BFLY_SLOTS: P[] = [-4, 4].map((dx) => [PIECE_AT['piece-butterflies'][0] + dx, PIECE_AT['piece-butterflies'][1] - 46] as P)
+export const DOVE_LEDGE: P = [PIECE_AT['piece-dovecote'][0], PIECE_AT['piece-dovecote'][1] - 66]
+export const DOVE_HOLES: P[] = [-7, 7].map((dx) => [PIECE_AT['piece-dovecote'][0] + dx, PIECE_AT['piece-dovecote'][1] - 70] as P)
+/** blooms in the flower bed (tulips, lavender, sunflowers), for butterflies */
+export const FLOWER_BED: P[] = [[-24, -31], [-14, -21], [-5, -15], [10, -21], [18, -14], [27, -31]].map(([x, y]) => [PIECE_AT['piece-flowers'][0] + x, PIECE_AT['piece-flowers'][1] + y] as P)
+export const HOG_DOOR: P = [PIECE_AT['piece-hoghouse'][0], PIECE_AT['piece-hoghouse'][1] - 1]
 /** the spot at the feeder where food goes (on the tray) */
 export const pieceSpots = (owned: Set<string>): Partial<Record<string, P>> => {
   const out: Partial<Record<string, P>> = {}
@@ -165,6 +189,87 @@ function Cushion({ s, ink }: { s: S; ink: string }) {
   )
 }
 
+/** Eid lantern garland along the fence rail: a string of small lanterns that glow warm at night. */
+function Garland({ s, ink, glow }: { s: S; ink: string; glow: number }) {
+  const o = PIECE_AT['piece-garland']
+  const pts = Array.from({ length: 21 }, (_, i) => sag(i / 20))
+  const d = 'M' + pts.map(([x, y]) => `${(x - o[0]).toFixed(1)},${(y - o[1]).toFixed(1)}`).join(' L')
+  const colors = ['#e8b84a', '#5fae9a', '#d9567f', '#e8b84a', '#7f8fd6', '#5fae9a']
+  return (
+    <g>
+      <path d={d} stroke={s('#5a4a3a')} strokeWidth={0.8} fill="none" />
+      {GARLAND_LIGHTS.map(([x, y], i) => (
+        <g key={i} transform={`translate(${x - o[0]},${y - o[1] + 1})`}>
+          {glow > 0.05 && <circle cx={0} cy={5} r={9} fill="url(#fd-lantern-glow)" opacity={glow} className="fd-flicker" style={{ animationDelay: `${i * 0.37}s` }} />}
+          <path d="M0,0 L0,1.6" stroke={ink} strokeWidth={0.5} />
+          <path d="M-2.4,1.6 L2.4,1.6 L3,6 L0,8.6 L-3,6Z" fill={glow > 0.05 ? mix(colors[i], '#fff3c4', glow * 0.55) : s(colors[i])} stroke={ink} strokeWidth={0.45} strokeLinejoin="round" />
+          <path d="M0,8.6 L0,10" stroke={s('#c9a24a')} strokeWidth={0.6} />
+        </g>
+      ))}
+    </g>
+  )
+}
+
+/** A Ramadan crescent and star on a slim post, lit at night. */
+function Crescent({ s, ink, glow }: { s: S; ink: string; glow: number }) {
+  const gold = glow > 0.05 ? mix('#f6d27a', '#fff6d6', glow * 0.6) : s('#d9b24a')
+  return (
+    <g>
+      <path d="M-1,0 L-0.8,-46 L0.8,-46 L1,0Z" fill={s('#4a4038')} stroke={ink} strokeWidth={0.5} />
+      <path d="M-4,0 L4,0" stroke={s('#4a4038')} strokeWidth={1.4} />
+      {glow > 0.05 && <circle cx={2} cy={-54} r={20} fill="url(#fd-lantern-glow)" opacity={glow} />}
+      <path d="M-6,-60 A10,10 0 1 0 6,-46 A8,8 0 1 1 -6,-60Z" fill={gold} stroke={ink} strokeWidth={0.6} transform="translate(0,0)" />
+      <path d="M8,-58 l1,2.6 l2.8,0.2 l-2.2,1.8 l0.8,2.8 l-2.4,-1.6 l-2.4,1.6 l0.8,-2.8 l-2.2,-1.8 l2.8,-0.2Z" fill={gold} stroke={ink} strokeWidth={0.45} />
+    </g>
+  )
+}
+
+function LogPile({ s, ink }: { s: S; ink: string }) {
+  const log = (x: number, y: number, w: number, k: number) => (
+    <g key={`${x},${y}`} transform={`translate(${x},${y})`}>
+      <path d={`M0,-4 L${w},-4 L${w},4 L0,4Z`} fill={s(k ? '#8a6a48' : '#7a5a3c')} stroke={ink} strokeWidth={0.6} />
+      <path d={`M2,-1.4 L${w - 4},-1.4`} stroke={s('#5e4630')} strokeWidth={0.5} />
+      <ellipse cx={0} cy={0} rx={2.6} ry={4} fill={s('#d9b98a')} stroke={ink} strokeWidth={0.6} />
+      <ellipse cx={0} cy={0} rx={1.2} ry={2} fill="none" stroke={s('#a8885a')} strokeWidth={0.4} />
+    </g>
+  )
+  return (
+    <g>
+      {log(-18, -4, 30, 0)}
+      {log(-12, -4, 32, 1)}
+      {log(-4, -4, 26, 0)}
+      {log(-15, -11.5, 28, 1)}
+      {log(-7, -11.5, 24, 0)}
+      {log(-11, -19, 24, 1)}
+      <path d="M14,-22 C16,-26 20,-26 21,-23 M-20,2 C-23,-2 -25,1 -24,3" stroke={s('#5f9e45')} strokeWidth={1} fill="none" strokeLinecap="round" />
+    </g>
+  )
+}
+
+function ButterflyHouse({ s, ink }: { s: S; ink: string }) {
+  return (
+    <g>
+      <path d="M-1.4,0 L-1.2,-28 L1.2,-28 L1.4,0Z" fill={s('#7a5a3c')} stroke={ink} strokeWidth={0.6} />
+      <path d="M-9,-28 L9,-28 L9,-58 L-9,-58Z" fill={s('#8fb3c9')} stroke={ink} strokeWidth={0.8} />
+      <path d="M-11,-57 L0,-66 L11,-57Z" fill={s('#c97f5a')} stroke={ink} strokeWidth={0.8} strokeLinejoin="round" />
+      {[-4, 4].map((x) => <rect key={x} x={x - 0.9} y={-52} width={1.8} height={12} rx={0.9} fill={s('#2e3a44')} />)}
+      <g transform="translate(0,-35) scale(.32)"><path d="M0,0 C-4,-11 -15,-13 -15,-4 C-15,2 -6,2 0,0Z M0,0 C4,-11 15,-13 15,-4 C15,2 6,2 0,0Z" fill={s('#f2a541')} stroke={ink} strokeWidth={1.6} /></g>
+    </g>
+  )
+}
+
+function Dovecote({ s, ink }: { s: S; ink: string }) {
+  return (
+    <g>
+      <path d="M-1.6,0 L-1.4,-58 L1.4,-58 L1.6,0Z" fill={s('#e8e2d6')} stroke={ink} strokeWidth={0.7} />
+      <path d="M-14,-58 L14,-58 L14,-80 L-14,-80Z" fill={s('#f3eee4')} stroke={ink} strokeWidth={0.8} />
+      <path d="M-17,-79 L0,-91 L17,-79Z" fill={s('#6f8fb0')} stroke={ink} strokeWidth={0.8} strokeLinejoin="round" />
+      {DOVE_HOLES.map(([x, y], i) => <path key={i} d={`M${x - PIECE_AT['piece-dovecote'][0] - 3},${y - PIECE_AT['piece-dovecote'][1] + 2} a3,3.4 0 0 1 6,0Z`} fill={s('#2e2a26')} />)}
+      <path d="M-16,-66 L16,-66" stroke={s('#a5825e')} strokeWidth={1.6} strokeLinecap="round" />
+    </g>
+  )
+}
+
 /** Pieces that stand on the ground in front (everything except the lily pads, which float on the pond). */
 export const Pieces = memo(function Pieces({ pal, owned, layer }: { pal: Palette; owned: string[]; layer: 'pond' | 'front' }) {
   const s = pal.shade
@@ -183,6 +288,11 @@ export const Pieces = memo(function Pieces({ pal, owned, layer }: { pal: Palette
         </radialGradient>
       </defs>
       {at('piece-stones', <Stones s={s} ink={ink} />)}
+      {at('piece-garland', <Garland s={s} ink={ink} glow={glow} />)}
+      {at('piece-dovecote', <Dovecote s={s} ink={ink} />)}
+      {at('piece-crescent', <Crescent s={s} ink={ink} glow={glow} />)}
+      {at('piece-butterflies', <ButterflyHouse s={s} ink={ink} />)}
+      {at('piece-logpile', <LogPile s={s} ink={ink} />)}
       {at('piece-hoghouse', <HogHouse s={s} ink={ink} />)}
       {at('piece-beehotel', <BeeHotel s={s} ink={ink} />)}
       {at('piece-feeder', <Feeder s={s} ink={ink} />)}

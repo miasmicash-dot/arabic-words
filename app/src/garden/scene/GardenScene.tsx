@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { SceneId } from './ids'
 import type { ForestTree, GardenSceneProps, GrowthStage } from '../types'
 import { playOwlNow, useGardenAudio } from '../audio'
-import { mix } from './ink'
+import { mix, rng } from './ink'
 import { nightness, palette } from './palette'
 import { celestial, Front, H, Land, LINES, moonPhase, Paper, PLANT_BASE, Sky, W, yAt } from './Landscape'
 import { GroundTuft, Plant, swayClass } from './Plant'
@@ -20,10 +20,30 @@ import { celebrate } from '../../confetti'
 import { Burrow, Nest, NutSprouts } from './Eggs'
 import { ageDays, auroraNight, loadEggs, saveEggs, type EggMemory } from './eggMemory'
 import { BlowingLeaves, Dust, Grove, Mist, Swirls, Watering } from './Creatures'
-import { caps, totalCap, useDirector, type Env } from './director'
+import { caps, totalCap, useDirector, WANT_TTL, type Env, type FeedInfo, type Visit } from './director'
 import { CAST, Cast, modeOf, stillVisits } from './cast'
-import type { Ctx } from './kit'
+import type { Ctx, FeedArg, Layer } from './kit'
+import { ECONOMY } from '../../flags'
+import { levelsOf, useAffinities, useOwned, usePlots } from '../economyStore'
+import { boostFor } from '../affinity'
+import { FoodArt, placeFood, PORTIONS, SPOT_LAYER, SPOT_SCALE, type Spot } from './feeding'
+import { canEatNow, eatersOf, feedDef } from './feeds'
+import { HOME_OF } from './lives-here'
+import { Pieces, pieceSpots } from './Pieces'
+import { SpecialTrees } from './Trees'
 import './garden.css'
+
+/** Food she put out, lying in the garden until it is eaten (or nobody came). */
+interface Drop {
+  id: number
+  food: string
+  sp: string
+  at: [number, number]
+  spot: Spot
+  left: number
+  special: boolean
+  t: number
+}
 
 const VB = `0 0 ${W} ${H}`
 const ZOOM = [1, 1.35, 1.32, 1.28, 1.24, 1.2, 1.16, 1.12, 1.08, 1.04, 1, 1]
@@ -76,7 +96,7 @@ function neighbour(t: ForestTree) {
 /** Default wind (km/h) for each sky when the real wind is not known. */
 const SKY_WIND = { clear: 6, cloudy: 11, rain: 18, snow: 10, windy: 40 }
 
-export default function GardenScene({ stage, health, dead, weather: condition, sky = 'clear', timeOfDay, trees, muted, waterPulse, onTap, dev, world }: GardenSceneProps & { world?: EnvDevOptions }) {
+export default function GardenScene({ stage, health, dead, weather: condition, sky = 'clear', timeOfDay, trees, muted, waterPulse, onTap, dev, world, feed, onFeed, onFoodOut }: GardenSceneProps & { world?: EnvDevOptions }) {
   const hour = Math.round(timeOfDay * 20) / 20
   // What the sky looks like comes from the real weather; health (studying) alone decides how alive the garden is.
   // A long break from studying still dries the ground out, unless it is actually raining or snowing.
@@ -134,9 +154,95 @@ export default function GardenScene({ stage, health, dead, weather: condition, s
   // (see director.ts: a few slots, quiet gaps, species rotate; health decides how lively it is)
   const mode = modeOf(night)
   const squirrelDue = clear && eggs.squirrelDay !== today
-  const env: Env = { life: vital, mode, wet, grey: weather === 'overcast' || sky === 'cloudy', pond: weather !== 'drought', stage, nightLife, boost: squirrelDue ? { squirrel: 4 } : undefined }
-  const forced = [dev?.story, dev?.squirrel ? { sp: 'squirrel', id: dev.squirrel } : undefined].filter(Boolean).sort((a, b) => b!.id - a!.id)[0]
-  const director = useDirector(env, CAST, { on: visible && !reduced, auto: !dev?.quiet, force: forced })
+  // the points economy: pieces she owns, how fond each species is, her special trees
+  const owned = useOwned()
+  const affs = useAffinities()
+  const plots = usePlots()
+  const levels = useMemo(() => {
+    if (!ECONOMY) return {} as Record<string, number>
+    const l = levelsOf(affs, today)
+    if (plots.some((p) => p.tree === 'tree-palm' && p.growth >= 4)) l._palm = 1
+    return l
+  }, [affs, plots, today])
+  const pieces = ECONOMY ? owned.pieces : []
+  const has: Record<string, boolean> = {}
+  for (const p of pieces) has[p] = true
+  for (const [sp, key] of Object.entries(HOME_OF)) if ((levels[sp] ?? 0) >= 5) has[`home:${sp}`] = has[key] = true
+  const boost: Record<string, number> = {}
+  for (const [sp, l] of Object.entries(levels)) if (l > 0) boost[sp] = boostFor(l)
+  if (squirrelDue) boost.squirrel = 4 * (boost.squirrel ?? 1)
+  const env: Env = { life: vital, mode, wet, grey: weather === 'overcast' || sky === 'cloudy', pond: weather !== 'drought', stage, nightLife, boost, has }
+
+  // ---------- food she put out (the 🧺): one animal that likes it comes next in its slot ----------
+  const [foods, setFoods] = useState<Drop[]>([])
+  const [want, setWant] = useState<{ sp: string; id: number; feed: FeedInfo }>()
+  const [feedForce, setFeedForce] = useState<{ sp: string; id: number; feed: FeedInfo }>()
+  const sceneCtx = useRef<Ctx | null>(null)
+  const putOut = (sp: string, food: string, id: number, special: boolean) => {
+    const def = feedDef(sp, food)
+    if (!def || !sceneCtx.current) return null
+    const { at, spot } = placeFood(def.spot(food), sceneCtx.current, rng(id))
+    setFoods((fs) => [...fs.filter((f) => f.left > 0), { id, food, sp, at, spot, left: PORTIONS, special, t: Date.now() }])
+    return { food, drop: id }
+  }
+  useEffect(() => {
+    if (!feed || !ECONOMY) return
+    const eaters = eatersOf(feed.food).filter((sp) => CAST[sp] && canEatNow(sp, feed.food, env.pond))
+    if (!eaters.length) return
+    // someone who has not eaten this food yet comes first, so new animations unlock
+    const fresh = eaters.filter((sp) => !affs[sp]?.seen.includes(feed.food))
+    const pool = fresh.length ? fresh : eaters
+    const sp = pool[Math.floor(Math.random() * pool.length)]
+    const info = putOut(sp, feed.food, feed.id, (levels[sp] ?? 0) >= 5)
+    if (!info) return
+    setWant({ sp, id: feed.id, feed: info })
+    onFeed?.(sp, feed.food)
+  }, [feed?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!dev?.feed) return
+    const info = putOut(dev.feed.sp, dev.feed.food, dev.feed.id, !!dev.feed.special)
+    if (info) setFeedForce({ sp: dev.feed.sp, id: dev.feed.id, feed: info })
+  }, [dev?.feed?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const forced = [dev?.story, dev?.squirrel ? { sp: 'squirrel', id: dev.squirrel } : undefined, feedForce].filter(Boolean).sort((a, b) => b!.id - a!.id)[0]
+  const director = useDirector(env, CAST, { on: visible && !reduced, auto: !dev?.quiet, force: forced, want })
+  const onStage = useRef<Visit[]>([])
+  onStage.current = director.state.visits
+  // food nobody came for is cleared away after a while; under reduced motion nobody comes, so it goes sooner
+  useEffect(() => {
+    if (!foods.length) return
+    const t = setInterval(() => {
+      const now = Date.now()
+      const eating = new Set(onStage.current.map((v) => v.feed?.drop))
+      setFoods((fs) => {
+        const keep = fs.filter((f) => f.left > 0 && (eating.has(f.id) || now - f.t < (reduced ? 12000 : WANT_TTL + 5000)))
+        return keep.length === fs.length ? fs : keep
+      })
+    }, 3000)
+    return () => clearInterval(t)
+  }, [foods.length, reduced])
+  const portions = foods.reduce((a, f) => a + Math.max(0, f.left), 0)
+  useEffect(() => onFoodOut?.(portions), [portions]) // eslint-disable-line react-hooks/exhaustive-deps
+  const visitDone = (id: number) => {
+    const v = onStage.current.find((x) => x.id === id)
+    if (v?.feed) {
+      const drop = v.feed.drop
+      setFoods((fs) => fs.filter((f) => f.id !== drop))
+    }
+    director.done(id)
+  }
+  const onFood = (drop: number) => setFoods((fs) => fs.map((f) => (f.id === drop ? { ...f, left: f.left - 1 } : f)))
+  const feedOf = (v: Visit): FeedArg | null => {
+    const f = v.feed && foods.find((d) => d.id === v.feed!.drop)
+    return f ? { food: f.food, at: f.at, special: f.special } : null
+  }
+  const foodIn = (layer: Layer) =>
+    foods
+      .filter((f) => SPOT_LAYER[f.spot] === layer && f.left > 0)
+      .map((f) => (
+        <g key={f.id} transform={`translate(${f.at[0].toFixed(1)},${f.at[1].toFixed(1)}) scale(${SPOT_SCALE[f.spot]})`}>
+          <g className="fd-drop-in"><FoodArt food={f.food} left={f.left} pal={pal} onWaterTop={f.spot === 'pond'} /></g>
+        </g>
+      ))
   const stillCast = useMemo(() => stillVisits(env, today), [reduced, mode, vital > 0.35, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const visits = reduced ? (vital >= 0.35 ? stillCast : []) : director.state.visits
   useEffect(() => {
@@ -300,7 +406,11 @@ export default function GardenScene({ stage, health, dead, weather: condition, s
       if (name === 'hoot') playOwlNow()
       if (name === 'apple') setApples((a) => Math.max(0, a - 1))
     },
+    pieces: ECONOMY ? pieceSpots(new Set(pieces)) : undefined,
+    nova: ECONOMY ? owned.nova : undefined,
   }
+  sceneCtx.current = ctx
+  const castProps = { onDone: visitDone, levels, feedOf, onFood }
   const skyCtx: Ctx = { ...ctx, view: { x0: 0, x1: W } }
   const cam = { transform: `scale(${ZOOM[stage]})`, transformOrigin: `${PLANT_BASE[0]}px ${PLANT_BASE[1]}px` }
 
@@ -318,7 +428,7 @@ export default function GardenScene({ stage, health, dead, weather: condition, s
         {/* sky details: sun, moon, clouds, birds */}
         <svg viewBox={VB} preserveAspectRatio="xMidYMid slice" className="gs-layer">
           <Sky pal={pal} shader={shader} phase={phase} wind={wind}>
-            <Cast layer="sky" visits={visits} ctx={skyCtx} onDone={director.done} />
+            <Cast layer="sky" visits={visits} ctx={skyCtx} {...castProps} />
           </Sky>
         </svg>
         {/* scenery */}
@@ -343,12 +453,16 @@ export default function GardenScene({ stage, health, dead, weather: condition, s
           <g className="gs-camg" style={cam}>
             {mistOpacity > 0.02 && <Mist color={mix(pal.sky.bottom, '#ffffff', 0.5)} opacity={Math.min(0.8, mistOpacity)} />}
             <Grove pal={pal} />
-            <Cast layer="far" visits={visits} ctx={ctx} onDone={director.done} />
+            {foodIn('far')}
+            <Cast layer="far" visits={visits} ctx={ctx} {...castProps} />
+            {ECONOMY && plots.length > 0 && <SpecialTrees plots={plots} pal={pal} uid={`${sid}pl`} wind={wind} reduced={reduced} />}
             {behind.map(renderNb)}
             {weather !== 'drought' && (
               <Pond pal={pal} sunX={sun ? sun.x : null} moonX={moon ? moon.x : null} night={night} frogOK={!reduced && vital > 0.3} dragonfly={false} rain={sky === 'rain' && !reduced} wind={wind} />
             )}
-            <Cast layer="pond" visits={visits} ctx={ctx} onDone={director.done} />
+            {pieces.length > 0 && <Pieces pal={pal} owned={pieces} layer="pond" />}
+            {foodIn('pond')}
+            <Cast layer="pond" visits={visits} ctx={ctx} {...castProps} />
             <NutSprouts pal={pal} memory={eggs} today={today} />
             {burrowAge >= 0 && <Burrow pal={pal} age={burrowAge} />}
             <g transform={`translate(${PLANT_BASE[0]},${PLANT_BASE[1]})`}>
@@ -369,7 +483,9 @@ export default function GardenScene({ stage, health, dead, weather: condition, s
             </g>
             {infront.map(renderNb)}
             <Critters pal={pal} apples={stage >= 10 && !dead && season.spring <= 0.5 && season.winter <= 0.55 ? apples : 0} onEgg={onEgg} />
-            <Cast layer="front" visits={visits} ctx={ctx} onDone={director.done} />
+            {pieces.length > 0 && <Pieces pal={pal} owned={pieces} layer="front" />}
+            {foodIn('front')}
+            <Cast layer="front" visits={visits} ctx={ctx} {...castProps} />
             {leafCount > 0 && !reduced && (
               <BlowingLeaves x={PLANT_BASE[0]} y={crownY} spread={isTree ? 120 : 50} colors={leafColors.map(pal.shade)} count={leafCount} ink={pal.c.ink} />
             )}

@@ -33,6 +33,13 @@ export const FOODS: ShopItem[] = [
   { id: 'food-fish', section: 'food', name: 'Fish flakes', emoji: '🐟', price: 15, feeds: 5, species: ['fish', 'turtle', 'heron', 'kingfisher'], blurb: 'Sprinkled on the pond.' },
   { id: 'food-nova', section: 'food', name: "Nova's treats", emoji: '🐾', price: 20, feeds: 5, species: ['nova'], blurb: 'Nova comes running.' },
   { id: 'food-lick', section: 'food', name: 'Mineral lick', emoji: '🧂', price: 30, feeds: 5, species: ['deer', 'sheep', 'elephant'], blurb: 'Lasts a long time; big animals visit.' },
+  { id: 'food-berries', section: 'food', name: 'Wild berries', emoji: '🫐', price: 25, feeds: 5, species: ['bluebird', 'mouse'], blurb: 'Juicy and dark. The bluebird and the mouse.' },
+  { id: 'food-sunflower', section: 'food', name: 'Sunflower head', emoji: '🌼', price: 30, feeds: 5, species: ['squirrel', 'chipmunk'], blurb: 'A whole head of seeds on a stick.' },
+  { id: 'food-clover', section: 'food', name: 'Clover patch', emoji: '☘️', price: 15, feeds: 5, species: ['rabbit', 'tortoise'], blurb: 'Sweet clover for slow lazy days.' },
+  { id: 'food-peas', section: 'food', name: 'Peas', emoji: '🫛', price: 20, feeds: 5, species: ['duck', 'swan'], blurb: 'Floats on the pond. Better than bread.' },
+  { id: 'food-pumpkin', section: 'food', name: 'Pumpkin pieces', emoji: '🎃', price: 30, feeds: 5, species: ['deer', 'squirrel'], blurb: 'Sweet orange chunks.' },
+  { id: 'food-seedcake', section: 'food', name: 'Seed cake', emoji: '🧱', price: 35, feeds: 5, species: ['woodpecker', 'robin'], blurb: 'Seeds pressed with dried fruit. Hung on the fence.' },
+  { id: 'food-crickets', section: 'food', name: 'Dried crickets', emoji: '🦗', price: 25, feeds: 5, species: ['lizard', 'hedgehog'], blurb: 'Crunchy. The lizard comes out to sun.' },
 ]
 
 export const TREES: ShopItem[] = [
@@ -59,6 +66,11 @@ export const PIECES: ShopItem[] = [
   { id: 'piece-lanterns', section: 'piece', name: 'Lanterns', emoji: '🏮', price: 200, blurb: 'A warm glow at night.' },
   { id: 'piece-hoghouse', section: 'piece', name: 'Hedgehog house', emoji: '🛖', price: 200, species: ['hedgehog'], blurb: 'A cosy home under the hedge.' },
   { id: 'piece-cushion', section: 'piece', name: "Nova's cushion", emoji: '🛋️', price: 150, species: ['nova'], blurb: 'Nova naps on it.' },
+  { id: 'piece-garland', section: 'piece', name: 'Eid lantern garland', emoji: '✨', price: 250, species: ['sparrow'], blurb: 'Little lanterns along the fence. They glow at night.' },
+  { id: 'piece-crescent', section: 'piece', name: 'Ramadan crescent', emoji: '🌙', price: 300, species: ['owl'], blurb: 'A lit crescent and star. The owl perches on it.' },
+  { id: 'piece-logpile', section: 'piece', name: 'Log pile', emoji: '🪵', price: 120, species: ['beetle', 'ladybird'], blurb: 'A cosy home for beetles and bugs.' },
+  { id: 'piece-butterflies', section: 'piece', name: 'Butterfly house', emoji: '🦋', price: 220, species: ['painted butterfly'], blurb: 'Butterflies rest inside and flutter out.' },
+  { id: 'piece-dovecote', section: 'piece', name: 'Dovecote', emoji: '🕊️', price: 350, species: ['dove'], blurb: 'Doves live in it and coo on the ledge.' },
 ]
 
 export const EXTRAS: ShopItem[] = [

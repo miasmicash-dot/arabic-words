@@ -5,7 +5,7 @@ import { db, DEFAULT_SETTINGS } from './db'
 import { claimDay, ECON, gift, liveStreak, newWallet, pointsFor, spend, type ClaimResult, type Wallet } from './economy'
 import { keyOf } from './garden/service'
 import { getSession } from './scheduler'
-import { effectiveSettings, SERVER } from './account'
+import { effectiveSettings, serverMode } from './account'
 import { claimViaServer } from './walletServer'
 import { growPlots } from './garden/grow'
 
@@ -41,7 +41,7 @@ export async function claimToday(now = new Date(), durationMs = 0): Promise<Clai
   const settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
   if (settings.dailyNewLimit < ECON.minNewLimit) return null
   const p = await dailyProgress(now)
-  if (SERVER) {
+  if (serverMode()) {
     const r = await claimViaServer({ dayKey: keyOf(now), cardsToday: p.cardsToday, queueCleared: p.queueCleared, durationMs }, loadWallet, save)
     if (r?.ok) await growPlots().catch(() => {})
     return r

@@ -6,6 +6,7 @@ import { dailySetDone, pointsFor, type ClaimResult, type Wallet } from './econom
 
 /** Copies the server's numbers into the local wallet. */
 export async function mirror(me: Me, load: () => Promise<Wallet>, save: (w: Wallet) => Promise<void>) {
+  if (typeof me.balance !== 'number') return
   const w = await load()
   await save({ ...w, balance: me.balance, streak: me.streak, lastSetDay: me.lastSetDay, freezes: me.freezes, earnedTotal: me.earnedTotal })
 }

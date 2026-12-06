@@ -1,0 +1,71 @@
+/* Garden economy: the 🧺 and 🌱 buttons on the garden, the feed and plant sheets, the unlock toast, the Journal. */
+.gp-feed { left: 10px; right: auto; font-size: 20px; line-height: 1; }
+.gp-plant { left: 58px; right: auto; font-size: 20px; line-height: 1; }
+.gp-feed[data-busy="true"] { animation: ec-wait 1.6s ease-in-out infinite; }
+@keyframes ec-wait { 50% { opacity: .6; } }
+.gp-full .gp-feed { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: auto; }
+.gp-full .gp-plant { top: calc(10px + env(safe-area-inset-top)); left: calc(58px + env(safe-area-inset-left)); right: auto; }
+.gp-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.gp-links a { font-size: 13.5px; font-weight: 650; color: var(--accent); }
+
+.ec-back { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; padding: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: rgba(8, 16, 12, .4); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  animation: ec-fade .2s ease both; }
+.ec-sheet { width: 100%; max-width: 460px; max-height: min(78vh, 640px); overflow-y: auto; display: grid; gap: 10px; padding: 8px 16px 16px;
+  animation: ec-up .32s cubic-bezier(.2, 1.1, .4, 1) both; }
+.ec-grip { width: 40px; height: 4px; border-radius: 4px; margin: 2px auto 0; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+.ec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 17px; }
+.ec-x { width: 36px; height: 36px; padding: 0; }
+.ec-note { font-size: 13.5px; line-height: 1.4; }
+.ec-list { display: grid; gap: 8px; }
+.ec-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; text-align: left;
+  border-radius: 14px; border: 1.5px solid var(--hairline, var(--line)); background: var(--surface-sunk, transparent); color: var(--ink); cursor: pointer;
+  transition: transform .15s ease, border-color .2s ease; }
+.ec-row:active:not(:disabled) { transform: scale(.98); }
+.ec-row:disabled { opacity: .5; cursor: default; }
+.ec-row.ec-off { opacity: .75; text-decoration: none; }
+.ec-emoji { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-size: 22px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ec-main { display: grid; gap: 1px; min-width: 0; }
+.ec-main small { font-size: 12.5px; letter-spacing: .04em; }
+.ec-price { font-size: 13px; }
+.ec-more summary { cursor: pointer; font-size: 13.5px; padding: 4px 0; }
+.ec-more .ec-list { margin-top: 8px; }
+.ec-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ec-plant { display: grid; gap: 8px; }
+.ec-plant-name { font-size: 15px; }
+.ec-spots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ec-spots .btn { padding: 10px 8px; font-size: 13.5px; }
+
+.ec-toast { position: fixed; z-index: 85; left: 50%; top: calc(16px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+  padding: 10px 16px; border-radius: 14px; font-size: 14px; color: #fff; background: rgba(20, 30, 24, .86); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .5);
+  animation: ec-toast .4s ease both; pointer-events: none; }
+.ec-toast small { display: block; opacity: .8; font-size: 12.5px; }
+@keyframes ec-toast { from { opacity: 0; transform: translate(-50%, -10px); } }
+@keyframes ec-fade { from { opacity: 0; } }
+@keyframes ec-up { from { opacity: 0; transform: translateY(16px); } }
+
+/* the Garden Journal */
+.jr { display: grid; gap: 12px; padding-bottom: 24px; }
+.jr-filter { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+.jr-filter::-webkit-scrollbar { display: none; }
+.jr-card { display: grid; gap: 8px; padding: 14px; }
+.jr-top { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.jr-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-size: 24px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.jr-icon.off { filter: grayscale(1) brightness(.4); opacity: .55; }
+.jr-name { font-weight: 750; text-transform: capitalize; line-height: 1.2; }
+.jr-hearts { font-size: 13px; letter-spacing: 1px; }
+.jr-meta { font-size: 12.5px; }
+.jr-bar { height: 6px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--muted) 16%, var(--line)); }
+.jr-bar > i { display: block; height: 100%; border-radius: 6px; background: #ff7a9a; }
+.jr-anims { display: grid; gap: 6px; }
+.jr-anim { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent); font-size: 13px; line-height: 1.35; }
+.jr-anim.off { color: var(--muted); }
+.jr-anim .jr-e { font-size: 18px; }
+.jr-anim.off .jr-e { filter: grayscale(1) brightness(.3); opacity: .5; }
+.jr-anim .btn { padding: 6px 10px; font-size: 12.5px; min-height: 0; }
+.jr-stage { position: relative; border-radius: 14px; overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) { .ec-back, .ec-sheet, .ec-toast, .gp-feed { animation: none; } }

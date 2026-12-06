@@ -6,7 +6,7 @@ import { ECON, pointsInPounds } from '../economy'
 import { CATALOG, SECTIONS, type Section, type ShopItem } from '../shop/catalog'
 import { buy, useInventory } from '../shop/inventory'
 import { useWallet } from '../wallet'
-import { SERVER } from '../account'
+import { serverMode } from '../account'
 import '../ui/points.css'
 import '../shop/shop.css'
 
@@ -77,7 +77,7 @@ export default function Shop() {
           </small>
           <div className="pts-bar"><i style={{ width: `${Math.min(100, (balance / ECON.monthPrice) * 100)}%` }} /></div>
         </div>
-        {SERVER ? <Link to="/account" className="btn ghost">Redeem</Link> : <button className="btn ghost" disabled title="Comes with sign-in">Soon</button>}
+        {serverMode() ? <Link to="/account" className="btn ghost">Redeem</Link> : <button className="btn ghost" disabled title="Comes with sign-in">Soon</button>}
       </section>
 
       <nav className="shop-tabs" aria-label="Shop sections">

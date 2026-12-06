@@ -9,9 +9,38 @@ import { useRealWeather } from './realWeather'
 import { celebrate } from '../confetti'
 import Icon from '../ui/Icon'
 import { isIosNotInstalled } from '../push'
+import { ECONOMY } from '../flags'
+import { ITEM } from '../shop/catalog'
+import { recordFeed, useOwned } from './economyStore'
+import { Link } from 'react-router-dom'
 import './panel.css'
 
 const GardenScene = lazy(() => import('./scene/GardenScene'))
+const FeedSheet = lazy(() => import('./FeedSheet').then((m) => ({ default: m.FeedSheet })))
+const PlantSheet = lazy(() => import('./FeedSheet').then((m) => ({ default: m.PlantSheet })))
+if (ECONOMY) import('./econ.css')
+
+const nameOf = (sp: string) => (sp === 'nova' ? 'Nova' : sp)
+
+/** The 🧺 feed button, the 🌱 plant button (when she has a seed), their sheets and a gentle toast (points economy). */
+function useGardenEconomy() {
+  const [feed, setFeed] = useState<{ food: string; id: number }>()
+  const [sheet, setSheet] = useState<null | 'feed' | 'plant'>(null)
+  const [out, setOut] = useState(0)
+  const [toast, setToast] = useState<{ text: string; sub?: string; id: number } | null>(null)
+  const { seeds } = useOwned()
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 3400)
+    return () => clearTimeout(t)
+  }, [toast])
+  const onFeed = async (sp: string, food: string) => {
+    const r = await recordFeed(sp, food)
+    if (r.home) setToast({ text: `🏡 The ${nameOf(sp)} lives here now`, sub: 'A new family story is unlocked.', id: Date.now() })
+    else if (r.unlocked) setToast({ text: '✨ New animation unlocked', sub: `${ITEM[food]?.name ?? 'Food'} for ${sp === 'nova' ? 'Nova' : `the ${sp}`}`, id: Date.now() })
+  }
+  return { feed, setFeed, sheet, setSheet, out, setOut, toast, setToast, seeds, onFeed }
+}
 
 export const STAGE_NAMES: Record<GrowthStage, string> = {
   1: 'Seed planted',
@@ -136,6 +165,7 @@ function Celebration({ stage, onClose }: { stage: GrowthStage; onClose: () => vo
 
 /** `waiting` = words to review and learn today (null while counting), shown as handwriting over the garden. */
 export default function GardenPanel({ waiting = null }: { waiting?: number | null }) {
+  const econ = useGardenEconomy()
   const [view, setView] = useState<GardenView | null | undefined>(undefined)
   const [replay, setReplay] = useState(0)
   const [pulse, setPulse] = useState(0)
@@ -232,8 +262,65 @@ export default function GardenPanel({ waiting = null }: { waiting?: number | nul
             muted={s.soundMuted}
             waterPulse={pulse}
             onTap={() => setReplay(Date.now())}
+            feed={ECONOMY ? econ.feed : undefined}
+            onFeed={ECONOMY ? econ.onFeed : undefined}
+            onFoodOut={ECONOMY ? econ.setOut : undefined}
           />
         </Suspense>
+        {ECONOMY && !s.dead && (
+          <button
+            className="gp-mute gp-feed icon-btn"
+            aria-label="Feed the animals"
+            data-busy={econ.out > 0}
+            onClick={(e) => {
+              e.stopPropagation()
+              econ.setSheet('feed')
+            }}
+          >
+            <span aria-hidden>🧺</span>
+          </button>
+        )}
+        {ECONOMY && !s.dead && econ.seeds.length > 0 && (
+          <button
+            className="gp-mute gp-plant icon-btn"
+            aria-label="Plant a tree"
+            onClick={(e) => {
+              e.stopPropagation()
+              econ.setSheet('plant')
+            }}
+          >
+            <span aria-hidden>🌱</span>
+          </button>
+        )}
+        {ECONOMY && econ.sheet && (
+          <Suspense fallback={null}>
+            {econ.sheet === 'feed' ? (
+              <FeedSheet
+                pond={!(s.weather === 'drought' && sky !== 'rain' && sky !== 'snow')}
+                busy={econ.out > 0}
+                onClose={() => econ.setSheet(null)}
+                onFeed={(food) => {
+                  econ.setSheet(null)
+                  econ.setFeed({ food, id: Date.now() })
+                }}
+              />
+            ) : (
+              <PlantSheet
+                onClose={() => econ.setSheet(null)}
+                onPlanted={(t) => {
+                  econ.setSheet(null)
+                  econ.setToast({ text: `🌱 ${ITEM[t]?.name ?? 'Tree'} planted`, sub: 'It grows with every daily set.', id: Date.now() })
+                }}
+              />
+            )}
+          </Suspense>
+        )}
+        {ECONOMY && econ.toast && (
+          <div key={econ.toast.id} className="ec-toast" role="status">
+            {econ.toast.text}
+            {econ.toast.sub && <small>{econ.toast.sub}</small>}
+          </div>
+        )}
         <Whisper mood={moodOf(s).mood} waiting={waiting} replay={replay} />
         <button
           className="gp-mute icon-btn"
@@ -311,6 +398,11 @@ export default function GardenPanel({ waiting = null }: { waiting?: number | nul
             </div>
           )}
           <div className="text-sm gp-line">{WEATHER_LINES[s.weather]}</div>
+          {ECONOMY && (
+            <div className="gp-links">
+              <Link to="/journal">📖 Garden Journal</Link>
+            </div>
+          )}
           {s.health < 0.6 && <div className="text-sm" style={{ color: 'var(--warn)' }}>Your plant is wilting. Review a little each day to bring it back to life.</div>}
           {view.goalReached &&
             (replanting ? (

@@ -40,6 +40,12 @@ export interface GardenSceneProps {
   onTap?: () => void
   /** Playground-only overrides for trying every look. */
   dev?: GardenDevOptions
+  /** (points economy) change `id` to put this food out: one animal that likes it comes to eat it */
+  feed?: { food: string; id: number }
+  /** (points economy) the scene chose who comes for the food she put out */
+  onFeed?: (sp: string, food: string) => void
+  /** (points economy) how many portions of food are lying out (the 🧺 waits until they are eaten) */
+  onFoodOut?: (n: number) => void
 }
 
 export interface GardenDevOptions {
@@ -67,6 +73,8 @@ export interface GardenDevOptions {
   egg?: { kind: 'rainbow' | 'hearts' | 'hay' | 'clover'; id: number }
   /** change to reload the stories from storage (after a reset) */
   eggsVersion?: number
+  /** change to play a feeding story now: this species eats this food (special = its "lives here" ending) */
+  feed?: { sp: string; food: string; special?: boolean; id: number }
 }
 
 /** What the wildlife director has on stage (for the playground). Times are Date.now() milliseconds. */

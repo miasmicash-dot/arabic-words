@@ -1,7 +1,7 @@
 // Account (staging): passkey sign-up and sign-in, the trial, the £1.49/month subscription and paying with points.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { addPasskey, deleteAccount, openCheckout, openPortal, recover, redeemMonth, refreshMe, signIn, signOut, signUp, useMe } from '../account'
+import { addPasskey, deleteAccount, isLegacy, openCheckout, openPortal, recover, redeemMonth, refreshMe, signIn, signOut, signUp, applyLegacyCode, useMe } from '../account'
 import { celebrate } from '../confetti'
 import { ECON } from '../economy'
 import '../ui/points.css'
@@ -18,6 +18,7 @@ export default function Account() {
   const [recoverOpen, setRecoverOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const [askDelete, setAskDelete] = useState(false)
+  const [legacy, setLegacy] = useState(isLegacy)
 
   useEffect(() => {
     // back from Stripe Checkout
@@ -57,6 +58,26 @@ export default function Account() {
     )
   }
 
+  if (!me && legacy) {
+    return (
+      <div className="acct">
+        <section className="card raised acct-card">
+          <div className="acct-icon" aria-hidden>🏡</div>
+          <h1 className="acct-title">Your old account</h1>
+          <p className="muted">
+            This phone carries on as before. Your words, reviews, garden, points and shop items all stay on this phone, and every
+            feature stays open.
+          </p>
+          <Link className="btn lg" to="/">Back to my garden</Link>
+        </section>
+        <p className="acct-legal muted">
+          Want to move to a new account later? Creating one starts its points on our server from the welcome gift; your words
+          and garden stay on this phone. <button className="acct-link" onClick={() => setLegacy(false)}>Show sign-in</button>
+        </p>
+      </div>
+    )
+  }
+
   if (!me) {
     return (
       <div className="acct">
@@ -70,7 +91,20 @@ export default function Account() {
           <button className="btn ghost" disabled={busy} onClick={() => run(signIn)}>I already have one</button>
           <button className="acct-link" onClick={() => setRecoverOpen((o) => !o)}>Use a recovery code</button>
           {recoverOpen && (
-            <form className="acct-recover" onSubmit={(e) => (e.preventDefault(), run(async () => setCode(await recover(typed))))}>
+            <form
+              className="acct-recover"
+              onSubmit={(e) => {
+                e.preventDefault()
+                // the secret code for people who used the app before accounts: keep using the old account on this phone
+                if (applyLegacyCode(typed)) {
+                  setTyped('')
+                  setRecoverOpen(false)
+                  setLegacy(true)
+                  return
+                }
+                run(async () => setCode(await recover(typed)))
+              }}
+            >
               <input className="field" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Recovery code" autoComplete="off" spellCheck={false} />
               <button className="btn" disabled={busy || !typed.trim()}>Sign in</button>
             </form>

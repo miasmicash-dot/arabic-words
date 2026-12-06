@@ -13,6 +13,16 @@ import { SLOTS } from '../garden/scene/director'
 import type { EnvDevOptions } from '../garden/scene/season'
 import { celebrate } from '../confetti'
 import { RATINGS } from './Review'
+import { ECONOMY } from '../flags'
+import { EXTRAS, FOODS, ITEM, PIECES, TREES } from '../shop/catalog'
+import { grant, use, useInventory } from '../shop/inventory'
+import { allFeeds } from '../garden/scene/feeds'
+import { HOME_CAST } from '../garden/scene/lives-here'
+import { PIECE_CAST } from '../garden/scene/pieces-cast'
+import { dayKey, HOME_MARK, PLOT_IDS, recordFeed, setLevel, setPlot, setSeen, useAffinities, usePlots } from '../garden/economyStore'
+import { LEVEL_NAMES, levelNow } from '../garden/affinity'
+import { growPlots, TREE_STAGES } from '../garden/grow'
+import { PLOT_NAMES } from '../garden/FeedSheet'
 
 const WEATHERS: Weather[] = ['sunny', 'partly-cloudy', 'overcast', 'drought']
 const SLOT_NAMES: Record<string, string> = { walker: 'On the path', near: 'Small critters in front', pond: 'On the pond', sky: 'In the sky', far: 'Far away' }
@@ -92,6 +102,9 @@ export default function GardenPreview() {
   const [cover, setCover] = useState(q.get('cover') === '1')
   const [egg, setEgg] = useState<GardenDevOptions['egg']>()
   const [world, setWorld] = useState<EnvDevOptions>({})
+  const [devFeed, setDevFeed] = useState<GardenDevOptions['feed']>()
+  const [realFeed, setRealFeed] = useState<{ food: string; id: number }>()
+  const [econNote, setEconNote] = useState('')
   const setW = (p: Partial<EnvDevOptions>) => setWorld((w) => ({ ...w, ...p }))
 
   // time-lapse: speed = game hours per real second
@@ -124,7 +137,7 @@ export default function GardenPreview() {
     return out
   }, [forest])
 
-  const dev: GardenDevOptions = { aurora, shader, moonPhase: phase ?? undefined, today, eggsKey: EGGS_KEY, story, quiet, squirrel, eggsVersion, occlusion: cover ? 1 : undefined, egg }
+  const dev: GardenDevOptions = { aurora, shader, moonPhase: phase ?? undefined, today, eggsKey: EGGS_KEY, story, quiet, squirrel, eggsVersion, occlusion: cover ? 1 : undefined, egg, feed: devFeed }
 
   // preview the whole app's colours for this garden while the playground is open
   const [themeAll, setThemeAll] = useState(true)
@@ -177,6 +190,11 @@ export default function GardenPreview() {
         dev={{ ...dev, onDirector: setSnap }}
         world={world}
         onTap={() => setWhisper(Date.now())}
+        feed={realFeed}
+        onFeed={async (sp, food) => {
+          const r = await recordFeed(sp, food, today)
+          setEconNote(`${CAST[sp]?.icon ?? ''} ${sp} is coming for the ${ITEM[food]?.name.toLowerCase()}${r.unlocked ? ' (new animation unlocked)' : ''}${r.home ? ' (now lives here)' : ''}`)
+        }}
       />
       <Whisper mood={mood.mood} waiting={waiting} replay={whisper} />
     </div>
@@ -317,6 +335,16 @@ export default function GardenPreview() {
         </details>
       </Section>
 
+      {ECONOMY && (
+        <EconomySection
+          today={today}
+          note={econNote}
+          onFeedStory={(sp, food, special) => { setQuiet(true); setDevFeed({ sp, food, special, id: Date.now() }) }}
+          onStory={(sp) => setStory({ sp, id: Date.now() })}
+          onRealFeed={(food) => setRealFeed({ food, id: Date.now() })}
+        />
+      )}
+
       <Section title={`Day-to-day stories · ${dayOffset === 0 ? 'today' : `day +${dayOffset}`} (${today})`}>
         <div className="flex flex-wrap gap-2">
           <button className="btn" onClick={() => setSquirrel(Date.now())}>🐿️ Squirrel visit now</button>
@@ -435,5 +463,123 @@ export default function GardenPreview() {
         </div>
       </Section>
     </div>
+  )
+}
+
+/** The points economy in the playground: get everything, set fondness, play any feeding or family story, plant trees. */
+function EconomySection({ today, note, onFeedStory, onStory, onRealFeed }: {
+  today: string
+  note: string
+  onFeedStory: (sp: string, food: string, special: boolean) => void
+  onStory: (sp: string) => void
+  onRealFeed: (food: string) => void
+}) {
+  const inv = useInventory()
+  const affs = useAffinities()
+  const plots = usePlots()
+  const [special, setSpecial] = useState(false)
+  const [who, setWho] = useState('rabbit')
+  const [tree, setTree] = useState(TREES[0].id)
+  const feeds = useMemo(() => allFeeds(), [])
+  const eaters = useMemo(() => [...new Set(feeds.map((f) => f.sp))].sort(), [feeds])
+  const giveAll = (items: { id: string; feeds?: number }[]) => Promise.all(items.map((i) => grant(i.id, i.feeds ?? 1)))
+  const level = levelNow(affs[who], today || dayKey())
+  return (
+    <Section title="Economy (shop items, fondness, feeding)">
+      <div className="text-xs muted">Writes to this phone's real inventory and garden (staging and dev only). Feeding stories play here; pieces and trees show in this garden and on Home.</div>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn ghost" onClick={() => giveAll(FOODS)}>🧺 Give all food</button>
+        <button className="btn ghost" onClick={() => giveAll(TREES)}>🌳 Give all seeds</button>
+        <button className="btn ghost" onClick={() => giveAll(PIECES.filter((p) => !(inv[p.id] > 0)))}>🏡 Give all pieces</button>
+        <button className="btn ghost" onClick={() => giveAll(EXTRAS.filter((e) => e.id !== 'extra-freeze' && !(inv[e.id] > 0)))}>🎀 Nova's bell and bow</button>
+        <button className="btn ghost" onClick={() => Promise.all([...PIECES, ...EXTRAS].map((p) => grant(p.id, -(inv[p.id] ?? 0))))}>Remove pieces and extras</button>
+      </div>
+      <div className="text-sm font-semibold pt-1">Pieces in the garden</div>
+      <div className="flex flex-wrap gap-2">
+        {PIECES.map((p) => (
+          <button key={p.id} className={`btn ${inv[p.id] > 0 ? '' : 'ghost'}`} style={{ padding: '6px 10px' }} onClick={() => grant(p.id, inv[p.id] > 0 ? -inv[p.id] : 1)}>
+            {p.emoji} {p.name}
+          </button>
+        ))}
+      </div>
+      <div className="text-sm font-semibold pt-1">Piece visits (own the piece to see it)</div>
+      <div className="flex flex-wrap gap-2">
+        {Object.entries(PIECE_CAST).map(([id, v]) => (
+          <button key={id} className="btn ghost" style={{ padding: '6px 10px' }} title={v.tale} onClick={() => onStory(id)}>{v.icon} {v.name}</button>
+        ))}
+      </div>
+
+      <div className="text-sm font-semibold pt-1">Fondness</div>
+      <div className="flex flex-wrap gap-2 items-center">
+        <select className="field" value={who} onChange={(e) => setWho(e.target.value)}>
+          {eaters.map((sp) => <option key={sp} value={sp}>{CAST[sp]?.icon} {sp}</option>)}
+        </select>
+        <span className="muted">now {level}: {LEVEL_NAMES[level]}</span>
+      </div>
+      <Chips items={[0, 1, 2, 3, 4, 5]} value={level} onPick={(l) => setLevel(who, l, today)} label={(l) => `${l} ${LEVEL_NAMES[l]}`} />
+      <div className="flex flex-wrap gap-2">
+        <button className="btn ghost" onClick={() => Promise.all(eaters.map((sp) => setLevel(sp, 5, today)))}>Everyone lives here</button>
+        <button className="btn ghost" onClick={() => Promise.all(eaters.map((sp) => setLevel(sp, 0, today)))}>Everyone back to 0</button>
+        <button className="btn ghost" onClick={() => Promise.all(eaters.map((sp) => setSeen(sp, [...feeds.filter((f) => f.sp === sp).map((f) => f.food), HOME_MARK])))}>Unlock every animation</button>
+        <button className="btn ghost" onClick={() => Promise.all(eaters.map((sp) => setSeen(sp, [])))}>Lock them all</button>
+      </div>
+
+      <div className="text-sm font-semibold pt-1">Put food out for real (uses a feed, counts for fondness)</div>
+      <div className="flex flex-wrap gap-2">
+        {FOODS.map((f) => (
+          <button key={f.id} className="btn ghost" style={{ padding: '6px 10px' }} disabled={!(inv[f.id] > 0)}
+            onClick={async () => { if (await use(f.id)) onRealFeed(f.id) }}>
+            {f.emoji} {inv[f.id] ?? 0}
+          </button>
+        ))}
+      </div>
+      {note && <div className="text-xs">{note}</div>}
+
+      <div className="text-sm font-semibold pt-1">Play any feeding story now ({feeds.length})</div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={special} onChange={(e) => setSpecial(e.target.checked)} /> With its "lives here" ending
+      </label>
+      {FOODS.map((f) => (
+        <div key={f.id} className="flex flex-wrap gap-2 items-center">
+          <span className="w-6">{f.emoji}</span>
+          {feeds.filter((x) => x.food === f.id).map((x) => (
+            <button key={x.sp} className="btn ghost" style={{ padding: '6px 10px' }} title={x.def.tale} onClick={() => onFeedStory(x.sp, f.id, special)}>
+              {CAST[x.sp]?.icon} {x.sp}
+            </button>
+          ))}
+        </div>
+      ))}
+
+      <div className="text-sm font-semibold pt-1">"Lives here" family stories</div>
+      <div className="flex flex-wrap gap-2">
+        {Object.entries(HOME_CAST).map(([id, v]) => (
+          <button key={id} className="btn ghost" style={{ padding: '6px 10px' }} title={v.tale} onClick={() => onStory(id)}>{v.icon} {v.name}</button>
+        ))}
+      </div>
+
+      <div className="text-sm font-semibold pt-1">Special trees</div>
+      <div className="flex flex-wrap gap-2 items-center">
+        <select className="field" value={tree} onChange={(e) => setTree(e.target.value)}>
+          {TREES.map((t) => <option key={t.id} value={t.id}>{t.emoji} {t.name}</option>)}
+        </select>
+        <button className="btn ghost" onClick={() => growPlots()}>Grow all one stage</button>
+        <button className="btn ghost" onClick={() => Promise.all(PLOT_IDS.map((p) => setPlot(p, null)))}>Clear all</button>
+        <button className="btn ghost" onClick={() => Promise.all(PLOT_IDS.map((p, i) => setPlot(p, TREES[(TREES.findIndex((t) => t.id === tree) + i) % TREES.length].id, TREE_STAGES - 1)))}>Fill all, grown</button>
+      </div>
+      <ul className="text-xs space-y-1">
+        {PLOT_IDS.map((p) => {
+          const here = plots.find((x) => x.id === p)
+          return (
+            <li key={p} className="flex flex-wrap gap-2 items-center">
+              <b className="w-28">{PLOT_NAMES[p]}</b>
+              <span className="muted w-32">{here ? `${ITEM[here.tree]?.emoji} stage ${here.growth + 1}/${TREE_STAGES}` : 'empty'}</span>
+              <button className="btn ghost" style={{ padding: '4px 8px' }} onClick={() => setPlot(p, tree, 0)}>Plant</button>
+              {here && <button className="btn ghost" style={{ padding: '4px 8px' }} onClick={() => setPlot(p, here.tree, here.growth + 1)}>Grow</button>}
+              {here && <button className="btn ghost" style={{ padding: '4px 8px' }} onClick={() => setPlot(p, null)}>Clear</button>}
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
   )
 }
