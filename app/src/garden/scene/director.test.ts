@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { rng } from './ink'
-import { caps, finish, force, initDirector, SLOTS, tick, totalCap, type DirState, type Entry, type Env } from './director'
+import { caps, finish, force, initDirector, request, SLOTS, tick, totalCap, WANT_TTL, type DirState, type Entry, type Env } from './director'
 
 const cat: Record<string, Entry> = {
   rabbit: { slot: 'walker', min: 0.35, when: 'day' },
@@ -83,5 +83,44 @@ describe('wildlife director', () => {
     expect(s.visits.map((v) => v.sp)).toEqual(['fox'])
     s = force(s, 'owl', cat, 20)
     expect(s.visits.some((v) => v.sp === 'owl')).toBe(true)
+  })
+
+  it('brings a fed species next, still within the caps', () => {
+    for (const life of [1, 0.5, 0.2]) {
+      const e = env(life)
+      const r = rng(7)
+      let s: DirState = initDirector(0, e.life, r.next)
+      const c = caps(e.life, e.mode)
+      let arrived = -1
+      for (let t = 0; t < 4 * 60000; t += 1000) {
+        for (const v of s.visits) if (t - v.at >= 25000) s = finish(s, v.id, e, t, r.next)
+        if (t === 30000) s = request(s, 'duck', cat, t, { food: 'food-grain', drop: 1 })
+        const before = s.nextId
+        s = tick(s, e, cat, t, r.next)
+        if (s.nextId !== before) {
+          const v = s.visits[s.visits.length - 1]
+          if (v.feed && arrived < 0) {
+            arrived = t
+            expect(v.sp).toBe('duck')
+            expect(v.feed.food).toBe('food-grain')
+          }
+        }
+        for (const slot of SLOTS) expect(s.visits.filter((v) => v.slot === slot).length).toBeLessThanOrEqual(Math.max(1, c[slot]))
+        expect(s.visits.length).toBeLessThanOrEqual(Math.max(1, totalCap(e.life)))
+      }
+      // comes within the length of one visit (it waits for room, never crowds)
+      expect(arrived).toBeGreaterThanOrEqual(30000)
+      expect(arrived - 30000).toBeLessThanOrEqual(30000)
+    }
+  })
+
+  it('brings fed visitors even at night, and gives up on old requests', () => {
+    const e = env(1, 'night')
+    let s = request(initDirector(0, 1), 'sheep', cat, 0, { food: 'food-grain', drop: 2 })
+    for (let t = 0; t < 10000; t += 1000) s = tick(s, e, cat, t)
+    expect(s.visits.some((v) => v.sp === 'sheep' && v.feed?.drop === 2)).toBe(true)
+    let old = request(initDirector(0, 1), 'sheep', cat, 0)
+    old = tick(old, e, cat, WANT_TTL + 5000)
+    expect(old.want).toHaveLength(0)
   })
 })

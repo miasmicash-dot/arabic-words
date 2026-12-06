@@ -24,6 +24,8 @@ export interface Env {
   nightLife: boolean
   /** extra weight for some species right now (e.g. the squirrel's daily visit) */
   boost?: Record<string, number>
+  /** garden pieces she owns (points economy), for the visitors they bring */
+  has?: Record<string, boolean>
 }
 
 export interface Entry {
@@ -35,6 +37,13 @@ export interface Entry {
   weight?: number
 }
 
+/** A visit that comes to eat food she put out (the 🧺 button). */
+export interface FeedInfo {
+  food: string
+  /** the food on the ground it eats (see GardenScene) */
+  drop: number
+}
+
 export interface Visit {
   id: number
   sp: string
@@ -42,6 +51,14 @@ export interface Visit {
   seed: number
   at: number
   forced?: boolean
+  feed?: FeedInfo
+}
+
+/** Someone she asked for by putting food out: comes next, as soon as its slot has room. */
+export interface Want {
+  sp: string
+  at: number
+  feed?: FeedInfo
 }
 
 export interface DirState {
@@ -54,6 +71,8 @@ export interface DirState {
   lastBy: Partial<Record<Slot, string>>
   last: number
   nextId: number
+  /** fed species waiting to come (first in, first served) */
+  want: Want[]
 }
 
 /** How many visitors each slot can hold at this health. */
@@ -88,7 +107,7 @@ export function initDirector(now: number, life: number, rand: () => number = Mat
   const f = 0.6 + (1 - life) * 0.8
   const quiet = {} as Record<Slot, number>
   for (const s of SLOTS) quiet[s] = now + FIRST[s] * f * (0.8 + rand() * 0.5)
-  return { visits: [], quiet, seen: {}, lastBy: {}, last: 0, nextId: 1 }
+  return { visits: [], quiet, seen: {}, lastBy: {}, last: 0, nextId: 1, want: [] }
 }
 
 export function allowed(e: Entry, env: Env): boolean {
@@ -120,16 +139,61 @@ export function pick(slot: Slot, env: Env, cat: Record<string, Entry>, s: DirSta
   return scored[scored.length - 1][0]
 }
 
-function add(s: DirState, sp: string, slot: Slot, now: number, rand: () => number, forced = false): DirState {
-  const v: Visit = { id: s.nextId, sp, slot, seed: Math.floor(rand() * 1e9), at: now, forced }
+function add(s: DirState, sp: string, slot: Slot, now: number, rand: () => number, forced = false, feed?: FeedInfo): DirState {
+  const v: Visit = { id: s.nextId, sp, slot, seed: Math.floor(rand() * 1e9), at: now, forced, ...(feed ? { feed } : {}) }
   return { ...s, visits: [...s.visits, v], seen: { ...s.seen, [sp]: now }, lastBy: { ...s.lastBy, [slot]: sp }, last: now, nextId: s.nextId + 1 }
+}
+
+/** A request waits this long at most (then the food is given up). */
+export const WANT_TTL = 5 * 60000
+/** How soon a fed species may come once its slot is free. */
+export const WANT_GAP = 2500
+
+/** She put food out for `sp`: it comes next in its slot, without waiting out the slot's usual quiet. */
+export function request(s: DirState, sp: string, cat: Record<string, Entry>, now: number, feed?: FeedInfo): DirState {
+  const e = cat[sp]
+  if (!e) return s
+  return { ...s, want: [...s.want, { sp, at: now, feed }], quiet: { ...s.quiet, [e.slot]: Math.min(s.quiet[e.slot], now + WANT_GAP) } }
+}
+
+/**
+ * Let a fed species in. It still keeps to the caps (its slot holds at least one, the garden at least one) and the
+ * spacing between arrivals, but not to the time of day or health: food brings them.
+ */
+export function serveWant(s: DirState, env: Env, cat: Record<string, Entry>, now: number, rand: () => number): DirState {
+  const want = s.want.filter((w) => now - w.at < WANT_TTL && cat[w.sp])
+  if (want.length !== s.want.length) s = { ...s, want }
+  if (!want.length) return s
+  if (s.visits.length >= Math.max(1, totalCap(env.life)) || now - s.last < SPACING) return s
+  const cap = caps(env.life, env.mode)
+  for (const w of want) {
+    const slot = cat[w.sp].slot
+    if (s.visits.some((v) => v.sp === w.sp)) continue
+    if (now < Math.min(s.quiet[slot], w.at + WANT_GAP)) continue
+    if (s.visits.filter((v) => v.slot === slot).length >= Math.max(1, cap[slot])) continue
+    return add({ ...s, want: s.want.filter((x) => x !== w) }, w.sp, slot, now, rand, false, w.feed)
+  }
+  return s
 }
 
 /** One step of the director: maybe let one new visitor in. Returns the same object when nothing changes. */
 export function tick(s: DirState, env: Env, cat: Record<string, Entry>, now: number, rand: () => number = Math.random): DirState {
+  // (with nobody waiting for food this is exactly the plain director below)
+  let held: Set<Slot> | null = null
+  if (s.want?.length) {
+    const before = s.nextId
+    s = serveWant(s, env, cat, now, rand)
+    if (s.nextId !== before) return s
+    if (s.want.length) {
+      // while a fed visitor waits, nobody else takes its slot or the last bit of room in the garden
+      held = new Set(s.want.map((w) => cat[w.sp].slot))
+      if (s.visits.length + 1 >= totalCap(env.life)) return s
+    }
+  }
   if (s.visits.length >= totalCap(env.life) || now - s.last < SPACING) return s
   const cap = caps(env.life, env.mode)
   for (const slot of SLOTS) {
+    if (held?.has(slot)) continue
     if (now < s.quiet[slot]) continue
     if (s.visits.filter((v) => v.slot === slot).length >= cap[slot]) continue
     const sp = pick(slot, env, cat, s, now, rand)
@@ -154,7 +218,7 @@ export function finish(s: DirState, id: number, env: Env, now: number, rand: () 
 }
 
 /** Send a species on stage now (the playground). Makes room in its slot if needed. */
-export function force(s: DirState, sp: string, cat: Record<string, Entry>, now: number, rand: () => number = Math.random): DirState {
+export function force(s: DirState, sp: string, cat: Record<string, Entry>, now: number, rand: () => number = Math.random, feed?: FeedInfo): DirState {
   const e = cat[sp]
   if (!e) return s
   const room = e.slot === 'near' ? 2 : 1
@@ -164,7 +228,7 @@ export function force(s: DirState, sp: string, cat: Record<string, Entry>, now: 
     const drop = new Set(here.slice(0, here.length - room + 1).map((v) => v.id))
     visits = visits.filter((v) => !drop.has(v.id))
   }
-  return add({ ...s, visits }, sp, e.slot, now, rand, true)
+  return add({ ...s, visits }, sp, e.slot, now, rand, true, feed)
 }
 
 export function clearStage(s: DirState, now: number): DirState {
@@ -175,7 +239,11 @@ export function clearStage(s: DirState, now: number): DirState {
 }
 
 /** React hook around the director. `on` is false while the page is hidden or motion is reduced. */
-export function useDirector(env: Env, cat: Record<string, Entry>, opt: { on: boolean; auto: boolean; force?: { sp: string; id: number } }) {
+export function useDirector(
+  env: Env,
+  cat: Record<string, Entry>,
+  opt: { on: boolean; auto: boolean; force?: { sp: string; id: number; feed?: FeedInfo }; want?: { sp: string; id: number; feed?: FeedInfo } },
+) {
   const [st, setSt] = useState(() => initDirector(Date.now(), env.life))
   const envRef = useRef(env)
   envRef.current = env
@@ -187,13 +255,17 @@ export function useDirector(env: Env, cat: Record<string, Entry>, opt: { on: boo
       return
     }
     const t = setInterval(() => {
-      if (autoRef.current) setSt((s) => tick(s, envRef.current, cat, Date.now()))
+      // with automatic visitors off (the playground) only fed visitors come
+      setSt((s) => (autoRef.current ? tick(s, envRef.current, cat, Date.now()) : s.want.length ? serveWant(s, envRef.current, cat, Date.now(), Math.random) : s))
     }, 1000)
     return () => clearInterval(t)
   }, [opt.on, cat])
   useEffect(() => {
-    if (opt.force && opt.on) setSt((s) => force(s, opt.force!.sp, cat, Date.now()))
+    if (opt.force && opt.on) setSt((s) => force(s, opt.force!.sp, cat, Date.now(), Math.random, opt.force!.feed))
   }, [opt.force?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (opt.want) setSt((s) => request(s, opt.want!.sp, cat, Date.now(), opt.want!.feed))
+  }, [opt.want?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const done = useCallback((id: number) => setSt((s) => finish(s, id, envRef.current, Date.now())), [])
   return { state: st, done }
 }

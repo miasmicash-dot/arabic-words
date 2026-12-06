@@ -7,6 +7,7 @@ import { keyOf } from './garden/service'
 import { getSession } from './scheduler'
 import { effectiveSettings, SERVER } from './account'
 import { claimViaServer } from './walletServer'
+import { growPlots } from './garden/grow'
 
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((f) => f())
@@ -40,9 +41,17 @@ export async function claimToday(now = new Date(), durationMs = 0): Promise<Clai
   const settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
   if (settings.dailyNewLimit < ECON.minNewLimit) return null
   const p = await dailyProgress(now)
-  if (SERVER) return claimViaServer({ dayKey: keyOf(now), cardsToday: p.cardsToday, queueCleared: p.queueCleared, durationMs }, loadWallet, save)
+  if (SERVER) {
+    const r = await claimViaServer({ dayKey: keyOf(now), cardsToday: p.cardsToday, queueCleared: p.queueCleared, durationMs }, loadWallet, save)
+    if (r?.ok) await growPlots().catch(() => {})
+    return r
+  }
   const r = claimDay(await loadWallet(), { dayKey: keyOf(now), cardsToday: p.cardsToday, queueCleared: p.queueCleared }, now.getTime())
-  if (r.ok) await save(r.wallet)
+  if (r.ok) {
+    await save(r.wallet)
+    // special trees grow a stage with every finished daily set
+    await growPlots().catch(() => {})
+  }
   return r
 }
 

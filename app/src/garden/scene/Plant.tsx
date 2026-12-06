@@ -60,7 +60,7 @@ interface BranchM {
   /** little blossoms on a full-grown plant (stage 8) */
   blooms: P[]
 }
-export type FruitKind = 'apple' | 'orange' | 'pear' | 'lemon' | 'pomegranate'
+export type FruitKind = 'apple' | 'orange' | 'pear' | 'lemon' | 'pomegranate' | 'fig' | 'olive'
 /** Blossoms (young tree) or fruit (grown tree), merged into a few paths per group so they draw fast. */
 interface CropM {
   /** three groups: the first to drop when the tree gets thirsty is group 0 */
@@ -438,6 +438,15 @@ function fruitShape(kind: FruitKind, x: number, y: number, s: number, tilt: numb
     body = `M${f1(cx - s * 1.25)},${f1(y)} C${f1(cx - s)},${f1(y - s * 0.95)} ${f1(cx + s)},${f1(y - s * 0.95)} ${f1(cx + s * 1.25)},${f1(y)} C${f1(cx + s)},${f1(y + s * 0.95)} ${f1(cx - s)},${f1(y + s * 0.95)} ${f1(cx - s * 1.25)},${f1(y)}Z`
     shade = circ(cx + s * 0.35, y + s * 0.3, s * 0.45)
     top = y - s * 0.75
+  } else if (kind === 'fig') {
+    // a teardrop, narrow at the stem
+    body = `M${f1(cx)},${f1(y - s * 1.3)} C${f1(cx + s * 0.5)},${f1(y - s * 1.1)} ${f1(cx + s * 1.1)},${f1(y - s * 0.1)} ${f1(cx + s * 0.9)},${f1(y + s * 0.6)} C${f1(cx + s * 0.6)},${f1(y + s * 1.05)} ${f1(cx - s * 0.6)},${f1(y + s * 1.05)} ${f1(cx - s * 0.9)},${f1(y + s * 0.6)} C${f1(cx - s * 1.1)},${f1(y - s * 0.1)} ${f1(cx - s * 0.5)},${f1(y - s * 1.1)} ${f1(cx)},${f1(y - s * 1.3)}Z`
+    shade = circ(cx + s * 0.3, y + s * 0.4, s * 0.5)
+    top = y - s * 1.3
+  } else if (kind === 'olive') {
+    body = `M${f1(cx - s * 0.7)},${f1(y)} C${f1(cx - s * 0.7)},${f1(y - s * 1.1)} ${f1(cx + s * 0.7)},${f1(y - s * 1.1)} ${f1(cx + s * 0.7)},${f1(y)} C${f1(cx + s * 0.7)},${f1(y + s * 1.1)} ${f1(cx - s * 0.7)},${f1(y + s * 1.1)} ${f1(cx - s * 0.7)},${f1(y)}Z`
+    shade = circ(cx + s * 0.25, y + s * 0.3, s * 0.4)
+    top = y - s * 0.85
   } else if (kind === 'apple') {
     body = `M${f1(cx)},${f1(y - s * 0.72)} C${f1(cx + s * 1.15)},${f1(y - s * 1.25)} ${f1(cx + s * 1.25)},${f1(y + s * 0.9)} ${f1(cx)},${f1(y + s * 0.98)} C${f1(cx - s * 1.25)},${f1(y + s * 0.9)} ${f1(cx - s * 1.15)},${f1(y - s * 1.25)} ${f1(cx)},${f1(y - s * 0.72)}Z`
     shade = circ(cx + s * 0.38, y + s * 0.32, s * 0.55)
@@ -455,7 +464,7 @@ function fruitShape(kind: FruitKind, x: number, y: number, s: number, tilt: numb
 /** Ripe fruit hanging mostly from the lower half of each lobe of the crown, plus a few on the grass. */
 function fruitsOn(clumps: ClumpM[], r: Rng, kind: FruitKind, fallen: boolean): CropM {
   const groups = [0, 1, 2].map(() => ({ a: [] as string[], b: [] as string[], c: [] as string[], d: [] as string[] }))
-  const size = { apple: 6.2, orange: 6, pear: 5.3, lemon: 5.3, pomegranate: 6.4 }[kind]
+  const size = { apple: 6.2, orange: 6, pear: 5.3, lemon: 5.3, pomegranate: 6.4, fig: 5.4, olive: 3.4 }[kind]
   for (const cl of clumps) {
     for (let k = 0; k < 3; k++) {
       const low = k < 2
@@ -481,12 +490,12 @@ function fruitsOn(clumps: ClumpM[], r: Rng, kind: FruitKind, fallen: boolean): C
 
 const FRUITS: FruitKind[] = ['apple', 'orange', 'pear', 'pomegranate', 'lemon']
 
-export function buildPlant(stage: GrowthStage, seed: number): PlantM {
+export function buildPlant(stage: GrowthStage, seed: number, fruit?: FruitKind): PlantM {
   const r = rng(seed * 97 + stage * 13)
   if (stage === 1) return { kind: 'seed', root: null, clumps: [], roots: '', height: 0, stage, fruit: 'apple', blossoms: null, fruits: null }
   if (stage <= 8) return herb(stage, r)
   // the main garden tree (seed 7) is an apple tree; forest neighbours vary
-  return tree(stage, r, seed === 7 ? 'apple' : FRUITS[seed % FRUITS.length])
+  return tree(stage, r, fruit ?? (seed === 7 ? 'apple' : FRUITS[seed % FRUITS.length]))
 }
 
 // ---------- rendering ----------
@@ -737,6 +746,8 @@ const FRUIT_COLORS: Record<FruitKind, [string, string]> = {
   pear: ['#c8d150', '#7f8a26'],
   lemon: ['#f5d93c', '#b89a12'],
   pomegranate: ['#c02c3e', '#6e1424'],
+  fig: ['#7b3f6e', '#3f1a3a'],
+  olive: ['#5f6b2e', '#2f3516'],
 }
 
 /** Blossoms or fruit on the crown. The groups drop one by one as the tree gets thirsty. */
@@ -785,11 +796,13 @@ export interface PlantProps {
   windy?: boolean
   /** 0..1 wind strength (overrides `windy`): the sway and rustle follow it */
   wind?: number
+  /** a fruit tree of this kind (special trees); otherwise chosen from the seed */
+  fruit?: FruitKind
 }
 
 /** Draws the plant with its base at (0,0). */
-export const Plant = memo(function Plant({ stage, health, dead, pal, seed = 1, uid, windy, wind }: PlantProps) {
-  const m = useMemo(() => buildPlant(stage, seed), [stage, seed])
+export const Plant = memo(function Plant({ stage, health, dead, pal, seed = 1, uid, windy, wind, fruit }: PlantProps) {
+  const m = useMemo(() => buildPlant(stage, seed, fruit), [stage, seed, fruit])
   const look = looks(health, dead)
   const env = envOf(pal)
   const w0 = wind ?? (windy ? 0.6 : 0.1)
